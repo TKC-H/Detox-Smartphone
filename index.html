@@ -34,38 +34,12 @@
     h1 { margin: 0; font-size: 1.55rem; }
     h2 { margin: 26px 0 10px; font-size: 1.1rem; text-align: left; }
     .description { color: #cbd5e1; line-height: 1.7; margin: 12px 0 26px; }
-    .status {
-      min-height: 58px;
-      display: grid;
-      place-items: center;
-      padding: 12px;
-      border-radius: 14px;
-      background: #1e293b;
-      color: #cbd5e1;
-      line-height: 1.5;
-    }
+    .status { min-height: 58px; display: grid; place-items: center; padding: 12px; border-radius: 14px; background: #1e293b; color: #cbd5e1; line-height: 1.5; }
     .status.warning { color: #fde68a; background: #422006; }
     .status.running { color: #86efac; background: #052e16; }
     .status.done { color: #bfdbfe; background: #172554; }
-    .time {
-      margin: 22px 0;
-      font-variant-numeric: tabular-nums;
-      font-size: clamp(2.5rem, 12vw, 4rem);
-      font-weight: 750;
-      letter-spacing: .04em;
-    }
-    button {
-      width: 100%;
-      min-height: 54px;
-      border: 0;
-      border-radius: 14px;
-      background: #38bdf8;
-      color: #082f49;
-      font: inherit;
-      font-size: 1.05rem;
-      font-weight: 750;
-      cursor: pointer;
-    }
+    .time { margin: 22px 0; font-variant-numeric: tabular-nums; font-size: clamp(2.5rem, 12vw, 4rem); font-weight: 750; letter-spacing: .04em; }
+    button { width: 100%; min-height: 54px; border: 0; border-radius: 14px; background: #38bdf8; color: #082f49; font: inherit; font-size: 1.05rem; font-weight: 750; cursor: pointer; }
     button:hover { background: #7dd3fc; }
     button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     button.secondary { margin-top: 10px; background: #334155; color: #f8fafc; }
@@ -100,7 +74,7 @@
       <ul id="historyList" class="history-list"></ul>
     </section>
 
-    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になったことを電源OFFの目安として使います。履歴は端末内に保存され、GoogleログインするとFirestoreに同期されます。端末の電源が入り、このページに戻ったことを検知した時点で停止します。</p>
+    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になった時刻を電源OFFの目安として保存します。10秒以内にページの非表示を検知した場合は、その時点から計測を開始します。端末の電源が入り、このページに戻ったことを検知した時点で停止します。</p>
   </main>
 
   <script type="module">
@@ -223,6 +197,13 @@
       void syncHistoryEntry(entry);
     }
 
+    function startMeasuring(at) {
+      session.state = "running";
+      session.startAt = at;
+      session.powerOffDetected = true;
+      saveSession();
+    }
+
     function finishSession() {
       if (session.state !== "finished") {
         session.elapsed = Math.max(0, Date.now() - session.startAt);
@@ -244,17 +225,15 @@
         return;
       }
       if (session.state === "countdown") {
-        const remaining = session.startAt - Date.now();
+        const remaining = session.deadlineAt - Date.now();
         if (remaining <= 0) {
-          if (!session.powerOffDetected) session.state = "missed";
-          else if (document.visibilityState === "visible") finishSession();
-          else session.state = "running";
+          session.state = "missed";
           saveSession();
           render();
           return;
         }
         timeDisplay.textContent = formatDuration(0);
-        setStatus(`あと${Math.ceil(remaining / 1000)}秒で計測開始。今すぐ電源を切ってください！`, "warning");
+        setStatus(`あと${Math.ceil(remaining / 1000)}秒以内に電源を切ってください。`, "warning");
         intervalId = setInterval(render, 200);
         return;
       }
@@ -295,7 +274,7 @@
     }
 
     startButton.addEventListener("click", () => {
-      session = { state: "countdown", startAt: Date.now() + COUNTDOWN_MS, powerOffDetected: false };
+      session = { state: "countdown", deadlineAt: Date.now() + COUNTDOWN_MS, powerOffDetected: false };
       saveSession();
       render();
     });
@@ -330,13 +309,14 @@
       if (!session) return;
       if (session.state === "countdown") {
         if (document.visibilityState === "hidden") {
-          session.powerOffDetected = true;
-          saveSession();
-        } else if (Date.now() >= session.startAt) {
-          if (session.powerOffDetected) finishSession();
-          else { session.state = "missed"; saveSession(); }
-        } else {
-          session.powerOffDetected = false;
+          const detectedAt = Date.now();
+          if (detectedAt <= session.deadlineAt) startMeasuring(detectedAt);
+          else {
+            session.state = "missed";
+            saveSession();
+          }
+        } else if (Date.now() >= session.deadlineAt) {
+          session.state = "missed";
           saveSession();
         }
       } else if (session.state === "running" && document.visibilityState === "visible") {
@@ -355,11 +335,15 @@
       });
     }
 
-    if (session && session.state === "running" && document.visibilityState === "visible") {
-      finishSession();
-    } else if (session && session.state === "countdown" && Date.now() >= session.startAt) {
-      if (session.powerOffDetected && document.visibilityState === "visible") finishSession();
-      else if (!session.powerOffDetected) session.state = "missed";
+    // Migrate an active timer saved by the previous version, where startAt was its 10-second deadline.
+    if (session && session.state === "countdown" && !session.deadlineAt && session.startAt) {
+      session.deadlineAt = session.startAt;
+      session.powerOffDetected = false;
+      saveSession();
+    }
+    if (session && session.state === "running" && document.visibilityState === "visible") finishSession();
+    else if (session && session.state === "countdown" && Date.now() >= session.deadlineAt) {
+      session.state = "missed";
       saveSession();
     }
     renderHistory();
