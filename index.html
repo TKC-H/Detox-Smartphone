@@ -23,7 +23,7 @@
     }
     main {
       width: min(100%, 440px);
-      padding: 32px 26px;
+      padding: 26px;
       border: 1px solid #334155;
       border-radius: 24px;
       background: rgba(15, 23, 42, .94);
@@ -32,7 +32,7 @@
     }
     .icon { font-size: 42px; margin-bottom: 10px; }
     h1 { margin: 0; font-size: 1.55rem; }
-    h2 { margin: 26px 0 10px; font-size: 1.1rem; text-align: left; }
+    h2 { margin: 0 0 14px; font-size: 1.2rem; text-align: left; }
     .description { color: #cbd5e1; line-height: 1.7; margin: 12px 0 26px; }
     .status { min-height: 58px; display: grid; place-items: center; padding: 12px; border-radius: 14px; background: #1e293b; color: #cbd5e1; line-height: 1.5; }
     .status.warning { color: #fde68a; background: #422006; }
@@ -47,8 +47,11 @@
     .account-status { min-height: 1.4em; margin: 8px 0 0; color: #cbd5e1; font-size: .85rem; overflow-wrap: anywhere; }
     .note { margin: 20px 0 0; color: #94a3b8; font-size: .83rem; line-height: 1.6; text-align: left; }
     .history-list { padding: 0; margin: 0; list-style: none; text-align: left; }
-    .history-list li { padding: 12px 0; border-top: 1px solid #334155; color: #cbd5e1; font-size: .9rem; line-height: 1.5; }
+    .history-list li { padding: 14px 12px; margin-bottom: 10px; border: 1px solid #334155; border-radius: 12px; background: #1e293b; color: #cbd5e1; font-size: .9rem; line-height: 1.6; }
     .history-empty { color: #94a3b8; text-align: left; font-size: .9rem; }
+    .navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 24px 0 20px; padding: 6px; border-radius: 14px; background: #1e293b; }
+    .navigation button { min-height: 44px; background: transparent; color: #cbd5e1; font-size: .95rem; }
+    .navigation button[aria-current="page"] { background: #38bdf8; color: #082f49; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -56,25 +59,29 @@
   <main>
     <div class="icon" aria-hidden="true">🔋</div>
     <h1>スマホ電源OFFタイマー</h1>
-    <p class="description">開始後10秒以内にスマホの電源を切ってください。電源OFF中の時間を計測します。</p>
 
-    <div id="status" class="status" role="status" aria-live="polite">準備ができたらタイマーを開始してください。</div>
-    <div id="time" class="time" aria-label="経過時間">00:00:00</div>
+    <nav class="navigation" aria-label="メインナビゲーション">
+      <button id="timerTab" type="button" aria-controls="timerScreen" aria-current="page">タイマー</button>
+      <button id="historyTab" type="button" aria-controls="historyScreen">履歴</button>
+    </nav>
 
-    <button id="startButton" type="button">タイマーを開始</button>
-    <button id="resetButton" class="secondary" type="button" hidden>リセット</button>
+    <section id="timerScreen" aria-label="タイマー画面">
+      <p class="description">開始後10秒以内にスマホの電源を切ってください。電源OFF中の時間を計測します。</p>
+      <div id="status" class="status" role="status" aria-live="polite">準備ができたらタイマーを開始してください。</div>
+      <div id="time" class="time" aria-label="経過時間">00:00:00</div>
+      <button id="startButton" type="button">タイマーを開始</button>
+      <button id="resetButton" class="secondary" type="button" hidden>リセット</button>
+      <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になった時刻を電源OFFの目安として保存します。10秒以内にページの非表示を検知した場合は、その時点から計測を開始します。端末の電源が入り、このページに戻ったことを検知した時点で停止します。</p>
+    </section>
 
-    <button id="googleButton" class="google" type="button">Googleアカウントでログインして履歴を同期</button>
-    <p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p>
-    <button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button>
-
-    <section aria-labelledby="historyHeading">
+    <section id="historyScreen" aria-labelledby="historyHeading" hidden>
       <h2 id="historyHeading">計測履歴</h2>
+      <button id="googleButton" class="google" type="button">Googleアカウントでログインして履歴を同期</button>
+      <p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p>
+      <button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button>
       <p id="historyEmpty" class="history-empty">まだ履歴はありません。</p>
       <ul id="historyList" class="history-list"></ul>
     </section>
-
-    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になった時刻を電源OFFの目安として保存します。10秒以内にページの非表示を検知した場合は、その時点から計測を開始します。端末の電源が入り、このページに戻ったことを検知した時点で停止します。</p>
   </main>
 
   <script type="module">
@@ -104,6 +111,10 @@
     const accountStatus = document.getElementById("accountStatus");
     const historyList = document.getElementById("historyList");
     const historyEmpty = document.getElementById("historyEmpty");
+    const timerTab = document.getElementById("timerTab");
+    const historyTab = document.getElementById("historyTab");
+    const timerScreen = document.getElementById("timerScreen");
+    const historyScreen = document.getElementById("historyScreen");
     let session = readSession();
     let history = readHistory();
     let intervalId = null;
@@ -120,6 +131,18 @@
       accountStatus.textContent = "Google連携を初期化できませんでした。設定を確認してください。履歴は端末に保存されます。";
       googleButton.disabled = true;
     }
+
+    function showScreen(screen) {
+      const showHistory = screen === "history";
+      timerScreen.hidden = showHistory;
+      historyScreen.hidden = !showHistory;
+      timerTab.setAttribute("aria-current", showHistory ? "false" : "page");
+      historyTab.setAttribute("aria-current", showHistory ? "page" : "false");
+      if (showHistory) renderHistory();
+    }
+
+    timerTab.addEventListener("click", () => showScreen("timer"));
+    historyTab.addEventListener("click", () => showScreen("history"));
 
     function readSession() {
       try {
@@ -311,10 +334,7 @@
         if (document.visibilityState === "hidden") {
           const detectedAt = Date.now();
           if (detectedAt <= session.deadlineAt) startMeasuring(detectedAt);
-          else {
-            session.state = "missed";
-            saveSession();
-          }
+          else { session.state = "missed"; saveSession(); }
         } else if (Date.now() >= session.deadlineAt) {
           session.state = "missed";
           saveSession();
