@@ -319,7 +319,7 @@
         history = [...entriesById.values()].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 100);
         saveHistory();
         await Promise.all(history.map(entry => syncHistoryEntry(entry)));
-        accountStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} と履歴を同期しています。`;
+        accountStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} でログイン中。履歴の同期完了。`;
       } catch (error) {
         console.error("クラウド履歴を読み込めませんでした。", error);
         accountStatus.textContent = "クラウド履歴を読み込めませんでした。Firestoreを有効化し、セキュリティルールを設定してください。";
