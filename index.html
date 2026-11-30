@@ -84,7 +84,7 @@
     <button id="startButton" type="button">タイマーを開始</button>
     <button id="resetButton" class="secondary" type="button" hidden>リセット</button>
 
-    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。開始から10秒後を計測開始時刻とし、端末の電源が入り、このページに戻ったことを検知した時点で停止します。ブラウザーやOSの動作により、実際の電源OFF時間とはずれる場合があります。</p>
+    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になったことを電源OFFの目安として使います。開始から10秒以内に非表示を検知できなければ計測を開始せず、警告を表示します。端末の電源が入り、このページに戻ったことを検知した時点で停止します。ブラウザーやOSの動作により、実際の電源OFF時間とはずれる場合があります。</p>
   </main>
 
   <script>
@@ -101,7 +101,7 @@
       function readSession() {
         try {
           const value = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (value && ["countdown", "running", "finished"].includes(value.state)) return value;
+          if (value && ["countdown", "running", "finished", "missed"].includes(value.state)) return value;
         } catch (_) { /* Ignore invalid or unavailable saved data. */ }
         return null;
       }
@@ -126,10 +126,17 @@
         status.className = `status ${kind}`.trim();
       }
 
+      function finishSession() {
+        session.elapsed = Math.max(0, Date.now() - session.startAt);
+        session.state = "finished";
+        session.finishedAt = Date.now();
+        saveSession();
+      }
+
       function render() {
         clearInterval(intervalId);
         intervalId = null;
-        startButton.hidden = Boolean(session && session.state !== "finished");
+        startButton.hidden = Boolean(session && ["countdown", "running"].includes(session.state));
         resetButton.hidden = !session;
 
         if (!session) {
@@ -141,7 +148,13 @@
         if (session.state === "countdown") {
           const remaining = session.startAt - Date.now();
           if (remaining <= 0) {
-            session.state = "running";
+            if (!session.powerOffDetected) {
+              session.state = "missed";
+            } else if (document.visibilityState === "visible") {
+              finishSession();
+            } else {
+              session.state = "running";
+            }
             saveSession();
             render();
             return;
@@ -153,9 +166,20 @@
         }
 
         if (session.state === "running") {
+          if (document.visibilityState === "visible") {
+            finishSession();
+            render();
+            return;
+          }
           timeDisplay.textContent = formatDuration(Date.now() - session.startAt);
           setStatus("計測中です。電源を入れてこのページに戻ると停止します。", "running");
           intervalId = setInterval(render, 250);
+          return;
+        }
+
+        if (session.state === "missed") {
+          timeDisplay.textContent = formatDuration(0);
+          setStatus("10秒以内にページの非表示を検知できなかったため、計測を開始しませんでした。もう一度お試しください。", "warning");
           return;
         }
 
@@ -164,7 +188,7 @@
       }
 
       startButton.addEventListener("click", () => {
-        session = { state: "countdown", startAt: Date.now() + COUNTDOWN_MS };
+        session = { state: "countdown", startAt: Date.now() + COUNTDOWN_MS, powerOffDetected: false };
         saveSession();
         render();
       });
@@ -175,22 +199,39 @@
         render();
       });
 
-      // A returning visible page is used as an approximation for the phone being powered on.
+      // Page visibility is only an approximation of the device being powered off/on.
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible" || !session) return;
-        if (session.state === "countdown" && Date.now() >= session.startAt) {
-          session.state = "running";
-          saveSession();
-        } else if (session.state === "running") {
-          session.elapsed = Math.max(0, Date.now() - session.startAt);
-          session.state = "finished";
-          session.finishedAt = Date.now();
-          saveSession();
+        if (!session) return;
+
+        if (session.state === "countdown") {
+          if (document.visibilityState === "hidden") {
+            session.powerOffDetected = true;
+            saveSession();
+          } else if (Date.now() >= session.startAt) {
+            if (session.powerOffDetected) finishSession();
+            else {
+              session.state = "missed";
+              saveSession();
+            }
+          } else {
+            // Returning before the 10-second deadline means the phone was not kept off.
+            session.powerOffDetected = false;
+            saveSession();
+          }
+        } else if (session.state === "running" && document.visibilityState === "visible") {
+          finishSession();
         }
         render();
       });
 
-      // Re-render when the browser is reopened, including after the device was powered off.
+      // A reopened page may not emit visibilitychange, so reconcile saved state on load.
+      if (session && session.state === "running" && document.visibilityState === "visible") {
+        finishSession();
+      } else if (session && session.state === "countdown" && Date.now() >= session.startAt) {
+        if (session.powerOffDetected && document.visibilityState === "visible") finishSession();
+        else if (!session.powerOffDetected) session.state = "missed";
+        saveSession();
+      }
       render();
     })();
   </script>
