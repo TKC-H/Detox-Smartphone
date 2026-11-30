@@ -32,6 +32,7 @@
     }
     .icon { font-size: 42px; margin-bottom: 10px; }
     h1 { margin: 0; font-size: 1.55rem; }
+    h2 { margin: 26px 0 10px; font-size: 1.1rem; text-align: left; }
     .description { color: #cbd5e1; line-height: 1.7; margin: 12px 0 26px; }
     .status {
       min-height: 58px;
@@ -68,7 +69,12 @@
     button:hover { background: #7dd3fc; }
     button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     button.secondary { margin-top: 10px; background: #334155; color: #f8fafc; }
+    button.google { margin-top: 18px; background: #f8fafc; color: #1e293b; }
+    .account-status { min-height: 1.4em; margin: 8px 0 0; color: #cbd5e1; font-size: .85rem; overflow-wrap: anywhere; }
     .note { margin: 20px 0 0; color: #94a3b8; font-size: .83rem; line-height: 1.6; text-align: left; }
+    .history-list { padding: 0; margin: 0; list-style: none; text-align: left; }
+    .history-list li { padding: 12px 0; border-top: 1px solid #334155; color: #cbd5e1; font-size: .9rem; line-height: 1.5; }
+    .history-empty { color: #94a3b8; text-align: left; font-size: .9rem; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -84,156 +90,280 @@
     <button id="startButton" type="button">タイマーを開始</button>
     <button id="resetButton" class="secondary" type="button" hidden>リセット</button>
 
-    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になったことを電源OFFの目安として使います。開始から10秒以内に非表示を検知できなければ計測を開始せず、警告を表示します。端末の電源が入り、このページに戻ったことを検知した時点で停止します。ブラウザーやOSの動作により、実際の電源OFF時間とはずれる場合があります。</p>
+    <button id="googleButton" class="google" type="button">Googleアカウントでログインして履歴を同期</button>
+    <p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p>
+    <button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button>
+
+    <section aria-labelledby="historyHeading">
+      <h2 id="historyHeading">計測履歴</h2>
+      <p id="historyEmpty" class="history-empty">まだ履歴はありません。</p>
+      <ul id="historyList" class="history-list"></ul>
+    </section>
+
+    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になったことを電源OFFの目安として使います。履歴は端末内に保存され、GoogleログインするとFirestoreに同期されます。端末の電源が入り、このページに戻ったことを検知した時点で停止します。</p>
   </main>
 
-  <script>
-    (() => {
-      const STORAGE_KEY = "detox-phone-off-timer-v1";
-      const COUNTDOWN_MS = 10_000;
-      const status = document.getElementById("status");
-      const timeDisplay = document.getElementById("time");
-      const startButton = document.getElementById("startButton");
-      const resetButton = document.getElementById("resetButton");
-      let session = readSession();
-      let intervalId = null;
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, collection, doc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-      function readSession() {
-        try {
-          const value = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (value && ["countdown", "running", "finished", "missed"].includes(value.state)) return value;
-        } catch (_) { /* Ignore invalid or unavailable saved data. */ }
-        return null;
+    const firebaseConfig = {
+      apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
+      authDomain: "detox-smartphone.firebaseapp.com",
+      projectId: "detox-smartphone",
+      storageBucket: "detox-smartphone.firebasestorage.app",
+      messagingSenderId: "816989733182",
+      appId: "1:816989733182:web:b47e944a64abb08d10ec6f",
+      measurementId: "G-N9RDMRT29H"
+    };
+
+    const STORAGE_KEY = "detox-phone-off-timer-v1";
+    const HISTORY_KEY = "detox-phone-off-history-v1";
+    const COUNTDOWN_MS = 10_000;
+    const status = document.getElementById("status");
+    const timeDisplay = document.getElementById("time");
+    const startButton = document.getElementById("startButton");
+    const resetButton = document.getElementById("resetButton");
+    const googleButton = document.getElementById("googleButton");
+    const signOutButton = document.getElementById("signOutButton");
+    const accountStatus = document.getElementById("accountStatus");
+    const historyList = document.getElementById("historyList");
+    const historyEmpty = document.getElementById("historyEmpty");
+    let session = readSession();
+    let history = readHistory();
+    let intervalId = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    } catch (error) {
+      console.error("Firebaseの初期化に失敗しました。", error);
+      accountStatus.textContent = "Google連携を初期化できませんでした。設定を確認してください。履歴は端末に保存されます。";
+      googleButton.disabled = true;
+    }
+
+    function readSession() {
+      try {
+        const value = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (value && ["countdown", "running", "finished", "missed"].includes(value.state)) return value;
+      } catch (_) { /* Ignore invalid or unavailable saved data. */ }
+      return null;
+    }
+
+    function readHistory() {
+      try {
+        const value = JSON.parse(localStorage.getItem(HISTORY_KEY));
+        return Array.isArray(value) ? value : [];
+      } catch (_) { return []; }
+    }
+
+    function saveHistory() {
+      history = history.slice(0, 100);
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+      catch (_) { accountStatus.textContent = "端末の保存容量が不足しているため、履歴を保存できません。"; }
+      renderHistory();
+    }
+
+    function saveSession() {
+      try {
+        if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        else localStorage.removeItem(STORAGE_KEY);
+      } catch (_) { /* The timer still works for the current page if storage is unavailable. */ }
+    }
+
+    function formatDuration(milliseconds) {
+      const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return [hours, minutes, seconds].map(value => String(value).padStart(2, "0")).join(":");
+    }
+
+    function setStatus(message, kind = "") {
+      status.textContent = message;
+      status.className = `status ${kind}`.trim();
+    }
+
+    function renderHistory() {
+      historyList.replaceChildren();
+      historyEmpty.hidden = history.length > 0;
+      for (const entry of [...history].sort((a, b) => b.finishedAt - a.finishedAt)) {
+        const item = document.createElement("li");
+        const date = new Date(entry.finishedAt);
+        item.textContent = `${date.toLocaleString("ja-JP")} — ${formatDuration(entry.elapsed)}`;
+        historyList.append(item);
       }
+    }
 
-      function saveSession() {
-        try {
-          if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-          else localStorage.removeItem(STORAGE_KEY);
-        } catch (_) { /* The timer still works for the current page if storage is unavailable. */ }
+    async function syncHistoryEntry(entry) {
+      if (!currentUser || !db) return;
+      try {
+        await setDoc(doc(db, "users", currentUser.uid, "history", entry.id), entry);
+      } catch (error) {
+        console.error("履歴の同期に失敗しました。", error);
+        accountStatus.textContent = "履歴のクラウド同期に失敗しました。Firestoreの設定・ルールを確認してください。端末には保存されています。";
       }
+    }
 
-      function formatDuration(milliseconds) {
-        const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        return [hours, minutes, seconds].map(value => String(value).padStart(2, "0")).join(":");
+    function addFinishedSessionToHistory() {
+      if (session.historySaved) return;
+      session.historySaved = true;
+      session.id ||= (crypto.randomUUID ? crypto.randomUUID() : `${session.startAt}-${Math.random().toString(36).slice(2)}`);
+      const entry = { id: session.id, startedAt: session.startAt, finishedAt: session.finishedAt, elapsed: session.elapsed };
+      if (!history.some(item => item.id === entry.id)) {
+        history.unshift(entry);
+        saveHistory();
       }
+      saveSession();
+      void syncHistoryEntry(entry);
+    }
 
-      function setStatus(message, kind = "") {
-        status.textContent = message;
-        status.className = `status ${kind}`.trim();
-      }
-
-      function finishSession() {
+    function finishSession() {
+      if (session.state !== "finished") {
         session.elapsed = Math.max(0, Date.now() - session.startAt);
         session.state = "finished";
         session.finishedAt = Date.now();
-        saveSession();
       }
+      addFinishedSessionToHistory();
+    }
 
-      function render() {
-        clearInterval(intervalId);
-        intervalId = null;
-        startButton.hidden = Boolean(session && ["countdown", "running"].includes(session.state));
-        resetButton.hidden = !session;
+    function render() {
+      clearInterval(intervalId);
+      intervalId = null;
+      startButton.hidden = Boolean(session && ["countdown", "running"].includes(session.state));
+      resetButton.hidden = !session;
 
-        if (!session) {
-          timeDisplay.textContent = "00:00:00";
-          setStatus("準備ができたらタイマーを開始してください。");
-          return;
-        }
-
-        if (session.state === "countdown") {
-          const remaining = session.startAt - Date.now();
-          if (remaining <= 0) {
-            if (!session.powerOffDetected) {
-              session.state = "missed";
-            } else if (document.visibilityState === "visible") {
-              finishSession();
-            } else {
-              session.state = "running";
-            }
-            saveSession();
-            render();
-            return;
-          }
-          timeDisplay.textContent = formatDuration(0);
-          setStatus(`あと${Math.ceil(remaining / 1000)}秒で計測開始。今すぐ電源を切ってください！`, "warning");
-          intervalId = setInterval(render, 200);
-          return;
-        }
-
-        if (session.state === "running") {
-          if (document.visibilityState === "visible") {
-            finishSession();
-            render();
-            return;
-          }
-          timeDisplay.textContent = formatDuration(Date.now() - session.startAt);
-          setStatus("計測中です。電源を入れてこのページに戻ると停止します。", "running");
-          intervalId = setInterval(render, 250);
-          return;
-        }
-
-        if (session.state === "missed") {
-          timeDisplay.textContent = formatDuration(0);
-          setStatus("10秒以内にページの非表示を検知できなかったため、計測を開始しませんでした。もう一度お試しください。", "warning");
-          return;
-        }
-
-        timeDisplay.textContent = formatDuration(session.elapsed);
-        setStatus("タイマー停止。おつかれさまでした！", "done");
+      if (!session) {
+        timeDisplay.textContent = "00:00:00";
+        setStatus("準備ができたらタイマーを開始してください。");
+        return;
       }
-
-      startButton.addEventListener("click", () => {
-        session = { state: "countdown", startAt: Date.now() + COUNTDOWN_MS, powerOffDetected: false };
-        saveSession();
-        render();
-      });
-
-      resetButton.addEventListener("click", () => {
-        session = null;
-        saveSession();
-        render();
-      });
-
-      // Page visibility is only an approximation of the device being powered off/on.
-      document.addEventListener("visibilitychange", () => {
-        if (!session) return;
-
-        if (session.state === "countdown") {
-          if (document.visibilityState === "hidden") {
-            session.powerOffDetected = true;
-            saveSession();
-          } else if (Date.now() >= session.startAt) {
-            if (session.powerOffDetected) finishSession();
-            else {
-              session.state = "missed";
-              saveSession();
-            }
-          } else {
-            // Returning before the 10-second deadline means the phone was not kept off.
-            session.powerOffDetected = false;
-            saveSession();
-          }
-        } else if (session.state === "running" && document.visibilityState === "visible") {
+      if (session.state === "countdown") {
+        const remaining = session.startAt - Date.now();
+        if (remaining <= 0) {
+          if (!session.powerOffDetected) session.state = "missed";
+          else if (document.visibilityState === "visible") finishSession();
+          else session.state = "running";
+          saveSession();
+          render();
+          return;
+        }
+        timeDisplay.textContent = formatDuration(0);
+        setStatus(`あと${Math.ceil(remaining / 1000)}秒で計測開始。今すぐ電源を切ってください！`, "warning");
+        intervalId = setInterval(render, 200);
+        return;
+      }
+      if (session.state === "running") {
+        if (document.visibilityState === "visible") {
           finishSession();
+          render();
+          return;
         }
-        render();
-      });
+        timeDisplay.textContent = formatDuration(Date.now() - session.startAt);
+        setStatus("計測中です。電源を入れてこのページに戻ると停止します。", "running");
+        intervalId = setInterval(render, 250);
+        return;
+      }
+      if (session.state === "missed") {
+        timeDisplay.textContent = "00:00:00";
+        setStatus("10秒以内にページの非表示を検知できなかったため、計測を開始しませんでした。もう一度お試しください。", "warning");
+        return;
+      }
+      timeDisplay.textContent = formatDuration(session.elapsed);
+      setStatus("タイマー停止。おつかれさまでした！", "done");
+    }
 
-      // A reopened page may not emit visibilitychange, so reconcile saved state on load.
-      if (session && session.state === "running" && document.visibilityState === "visible") {
+    async function loadAndMergeCloudHistory(user) {
+      accountStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} でログイン中。履歴を同期しています…`;
+      try {
+        const snapshot = await getDocs(collection(db, "users", user.uid, "history"));
+        const entriesById = new Map(history.map(entry => [entry.id, entry]));
+        snapshot.forEach(item => entriesById.set(item.id, { ...item.data(), id: item.id }));
+        history = [...entriesById.values()].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 100);
+        saveHistory();
+        await Promise.all(history.map(entry => syncHistoryEntry(entry)));
+        accountStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} と履歴を同期しています。`;
+      } catch (error) {
+        console.error("クラウド履歴を読み込めませんでした。", error);
+        accountStatus.textContent = "クラウド履歴を読み込めませんでした。Firestoreを有効化し、セキュリティルールを設定してください。";
+      }
+    }
+
+    startButton.addEventListener("click", () => {
+      session = { state: "countdown", startAt: Date.now() + COUNTDOWN_MS, powerOffDetected: false };
+      saveSession();
+      render();
+    });
+
+    resetButton.addEventListener("click", () => {
+      session = null;
+      saveSession();
+      render();
+    });
+
+    googleButton.addEventListener("click", async () => {
+      if (!auth) return;
+      googleButton.disabled = true;
+      accountStatus.textContent = "Googleアカウントに接続しています…";
+      try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+      catch (error) {
+        console.error("Googleログインに失敗しました。", error);
+        accountStatus.textContent = "ログインできませんでした。Firebase AuthenticationでGoogleログインを有効にし、承認済みドメインにこのサイトを追加してください。";
+        googleButton.disabled = false;
+      }
+    });
+
+    signOutButton.addEventListener("click", async () => {
+      try { await signOut(auth); }
+      catch (error) {
+        console.error("ログアウトに失敗しました。", error);
+        accountStatus.textContent = "ログアウトできませんでした。";
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!session) return;
+      if (session.state === "countdown") {
+        if (document.visibilityState === "hidden") {
+          session.powerOffDetected = true;
+          saveSession();
+        } else if (Date.now() >= session.startAt) {
+          if (session.powerOffDetected) finishSession();
+          else { session.state = "missed"; saveSession(); }
+        } else {
+          session.powerOffDetected = false;
+          saveSession();
+        }
+      } else if (session.state === "running" && document.visibilityState === "visible") {
         finishSession();
-      } else if (session && session.state === "countdown" && Date.now() >= session.startAt) {
-        if (session.powerOffDetected && document.visibilityState === "visible") finishSession();
-        else if (!session.powerOffDetected) session.state = "missed";
-        saveSession();
       }
       render();
-    })();
+    });
+
+    if (auth) {
+      onAuthStateChanged(auth, user => {
+        currentUser = user;
+        googleButton.hidden = Boolean(user);
+        signOutButton.hidden = !user;
+        if (user) void loadAndMergeCloudHistory(user);
+        else accountStatus.textContent = "履歴はこの端末に保存されます。Googleログインでクラウド同期できます。";
+      });
+    }
+
+    if (session && session.state === "running" && document.visibilityState === "visible") {
+      finishSession();
+    } else if (session && session.state === "countdown" && Date.now() >= session.startAt) {
+      if (session.powerOffDetected && document.visibilityState === "visible") finishSession();
+      else if (!session.powerOffDetected) session.state = "missed";
+      saveSession();
+    }
+    renderHistory();
+    render();
   </script>
 </body>
 </html>
