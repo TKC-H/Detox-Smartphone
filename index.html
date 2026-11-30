@@ -25,6 +25,7 @@
       min-height: 100vh;
       min-height: 100dvh;
       padding: clamp(20px, 4vw, 56px);
+      padding-bottom: calc(112px + env(safe-area-inset-bottom));
       border: 0;
       border-radius: 0;
       background: rgba(15, 23, 42, .42);
@@ -50,8 +51,25 @@
     .history-list { padding: 0; margin: 0; list-style: none; text-align: left; }
     .history-list li { padding: 14px 12px; margin-bottom: 10px; border: 1px solid #334155; border-radius: 12px; background: #1e293b; color: #cbd5e1; font-size: .9rem; line-height: 1.6; }
     .history-empty { color: #94a3b8; text-align: left; font-size: .9rem; }
-    .navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 24px 0 20px; padding: 6px; border-radius: 14px; background: #1e293b; }
-    .navigation button { min-height: 44px; background: transparent; color: #cbd5e1; font-size: .95rem; }
+    .settings-card { padding: 18px; border: 1px solid #334155; border-radius: 16px; background: #1e293b; text-align: left; }
+    .settings-card h3 { margin: 0; font-size: 1rem; }
+    .settings-card p { color: #cbd5e1; line-height: 1.6; }
+    .navigation {
+      position: fixed;
+      z-index: 10;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 0;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid #334155;
+      background: rgba(15, 23, 42, .96);
+      backdrop-filter: blur(16px);
+    }
+    .navigation button { min-height: 48px; padding: 0 8px; background: transparent; color: #cbd5e1; font-size: .9rem; }
     .navigation button[aria-current="page"] { background: #38bdf8; color: #082f49; }
     [hidden] { display: none !important; }
   </style>
@@ -60,11 +78,6 @@
   <main>
     <div class="icon" aria-hidden="true">🔋</div>
     <h1>スマホ電源OFFタイマー</h1>
-
-    <nav class="navigation" aria-label="メインナビゲーション">
-      <button id="timerTab" type="button" aria-controls="timerScreen" aria-current="page">タイマー</button>
-      <button id="historyTab" type="button" aria-controls="historyScreen">履歴</button>
-    </nav>
 
     <section id="timerScreen" aria-label="タイマー画面">
       <p class="description">開始後10秒以内にスマホの電源を切ってください。電源OFF中の時間を計測します。</p>
@@ -77,13 +90,27 @@
 
     <section id="historyScreen" aria-labelledby="historyHeading" hidden>
       <h2 id="historyHeading">計測履歴</h2>
-      <button id="googleButton" class="google" type="button">Googleアカウントでログインして履歴を同期</button>
-      <p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p>
-      <button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button>
       <p id="historyEmpty" class="history-empty">まだ履歴はありません。</p>
       <ul id="historyList" class="history-list"></ul>
     </section>
+
+    <section id="settingsScreen" aria-labelledby="settingsHeading" hidden>
+      <h2 id="settingsHeading">設定</h2>
+      <div class="settings-card">
+        <h3>履歴のクラウド同期</h3>
+        <p>Googleアカウントにログインすると、計測履歴をクラウドと同期できます。</p>
+        <button id="googleButton" class="google" type="button">Googleアカウントでログインして履歴を同期</button>
+        <p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p>
+        <button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button>
+      </div>
+    </section>
   </main>
+
+  <nav class="navigation" aria-label="メインナビゲーション">
+    <button id="timerTab" type="button" aria-controls="timerScreen" aria-current="page">タイマー</button>
+    <button id="historyTab" type="button" aria-controls="historyScreen" aria-current="false">履歴</button>
+    <button id="settingsTab" type="button" aria-controls="settingsScreen" aria-current="false">設定</button>
+  </nav>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -114,8 +141,12 @@
     const historyEmpty = document.getElementById("historyEmpty");
     const timerTab = document.getElementById("timerTab");
     const historyTab = document.getElementById("historyTab");
+    const settingsTab = document.getElementById("settingsTab");
     const timerScreen = document.getElementById("timerScreen");
     const historyScreen = document.getElementById("historyScreen");
+    const settingsScreen = document.getElementById("settingsScreen");
+    const screens = { timer: timerScreen, history: historyScreen, settings: settingsScreen };
+    const tabs = { timer: timerTab, history: historyTab, settings: settingsTab };
     let session = readSession();
     let history = readHistory();
     let intervalId = null;
@@ -134,16 +165,14 @@
     }
 
     function showScreen(screen) {
-      const showHistory = screen === "history";
-      timerScreen.hidden = showHistory;
-      historyScreen.hidden = !showHistory;
-      timerTab.setAttribute("aria-current", showHistory ? "false" : "page");
-      historyTab.setAttribute("aria-current", showHistory ? "page" : "false");
-      if (showHistory) renderHistory();
+      for (const [name, element] of Object.entries(screens)) element.hidden = name !== screen;
+      for (const [name, tab] of Object.entries(tabs)) tab.setAttribute("aria-current", name === screen ? "page" : "false");
+      if (screen === "history") renderHistory();
     }
 
     timerTab.addEventListener("click", () => showScreen("timer"));
     historyTab.addEventListener("click", () => showScreen("history"));
+    settingsTab.addEventListener("click", () => showScreen("settings"));
 
     function readSession() {
       try {
