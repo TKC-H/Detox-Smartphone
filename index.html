@@ -6,528 +6,136 @@
   <meta name="theme-color" content="#101827">
   <title>デトックスマホ</title>
   <style>
-    :root {
-      color-scheme: dark;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #101827;
-      color: #f8fafc;
-      --accent: #38bdf8;
-      --accent-contrast: #082f49;
-    }
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101827; color: #f8fafc; --accent: #38bdf8; --accent-contrast: #082f49; }
     * { box-sizing: border-box; }
-    body {
-      min-height: 100vh;
-      min-height: 100dvh;
-      margin: 0;
-      padding: 0;
-      background: radial-gradient(circle at top, color-mix(in srgb, var(--accent) 18%, #1d3150) 0, #101827 55%);
-    }
-    main {
-      width: 100%;
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: clamp(20px, 4vw, 56px);
-      padding-bottom: calc(112px + env(safe-area-inset-bottom));
-      border: 0;
-      border-radius: 0;
-      background: rgba(15, 23, 42, .42);
-      box-shadow: none;
-      text-align: center;
-    }
-    h1 { margin: 0; font-size: 1.55rem; }
-    h2 { margin: 0 0 14px; font-size: 1.2rem; text-align: left; }
+    body { min-height: 100vh; min-height: 100dvh; margin: 0; background: radial-gradient(circle at top, color-mix(in srgb, var(--accent) 18%, #1d3150) 0, #101827 55%); }
+    main { width: 100%; min-height: 100vh; min-height: 100dvh; padding: clamp(20px, 4vw, 56px); padding-bottom: calc(112px + env(safe-area-inset-bottom)); background: rgba(15,23,42,.42); text-align: center; }
+    h1 { margin: 0; font-size: 1.55rem; } h2 { margin: 0 0 14px; font-size: 1.2rem; text-align: left; }
+    button { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-contrast); font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { filter: brightness(1.1); } button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+    button.secondary { margin-top: 10px; background: #334155; color: #f8fafc; } button.google { margin-top: 12px; background: #f8fafc; color: #1e293b; }
+    input, textarea { width: 100%; padding: 12px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; color: #f8fafc; font: inherit; }
+    label { display: grid; gap: 8px; color: #e2e8f0; text-align: left; } textarea { min-height: 84px; resize: vertical; }
     .description { color: #cbd5e1; line-height: 1.7; margin: 12px 0 26px; }
     .status { min-height: 58px; display: grid; place-items: center; padding: 12px; border-radius: 14px; background: #1e293b; color: #cbd5e1; line-height: 1.5; }
-    .status.warning { color: #fde68a; background: #422006; }
-    .status.running { color: #86efac; background: #052e16; }
-    .status.done { color: #bfdbfe; background: #172554; }
+    .status.warning { color: #fde68a; background: #422006; } .status.running { color: #86efac; background: #052e16; } .status.done { color: #bfdbfe; background: #172554; }
     .time { margin: 22px 0; font-variant-numeric: tabular-nums; font-size: clamp(2.5rem, 12vw, 4rem); font-weight: 750; letter-spacing: .04em; }
-    button { width: 100%; min-height: 54px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-contrast); font: inherit; font-size: 1.05rem; font-weight: 750; cursor: pointer; }
-    button:hover { filter: brightness(1.12); }
-    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
-    button.secondary { margin-top: 10px; background: #334155; color: #f8fafc; }
-    button.google { margin-top: 18px; background: #f8fafc; color: #1e293b; }
-    .account-status { min-height: 1.4em; margin: 8px 0 0; color: #cbd5e1; font-size: .85rem; overflow-wrap: anywhere; }
-    .note { margin: 20px 0 0; color: #94a3b8; font-size: .83rem; line-height: 1.6; text-align: left; }
-    .history-empty { color: #94a3b8; text-align: left; font-size: .9rem; }
-    .settings-card { padding: 18px; margin-bottom: 16px; border: 1px solid #334155; border-radius: 16px; background: #1e293b; text-align: left; }
-    .settings-card h3 { margin: 0; font-size: 1rem; }
-    .settings-card p { color: #cbd5e1; line-height: 1.6; }
-    .theme-control { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
-    .theme-control input { width: 52px; height: 44px; padding: 3px; border: 1px solid #64748b; border-radius: 10px; background: #0f172a; cursor: pointer; }
-    .theme-control label { flex: 1; color: #cbd5e1; }
+    .account-status, .note, .hint { color: #94a3b8; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; } .note { text-align: left; margin-top: 20px; }
+    .settings-card, .panel { padding: 18px; margin-bottom: 16px; border: 1px solid #334155; border-radius: 16px; background: #1e293b; text-align: left; }
+    .settings-card h3, .panel h3 { margin: 0 0 10px; font-size: 1rem; } .settings-card p, .panel p { color: #cbd5e1; line-height: 1.6; }
+    .settings-card form, .stack { display: grid; gap: 12px; } .theme-control { display: flex; align-items: center; gap: 12px; margin-top: 14px; } .theme-control input { width: 52px; height: 44px; padding: 3px; }
     .calendar { padding: 16px; border: 1px solid #334155; border-radius: 16px; background: #1e293b; }
-    .calendar-header { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; margin-bottom: 14px; }
-    .calendar-header h3 { margin: 0; font-size: 1.05rem; text-align: center; }
-    .calendar-header button { width: 44px; min-height: 44px; justify-self: center; font-size: 1.2rem; }
-    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-    .calendar-weekday { padding: 6px 0; color: #94a3b8; font-size: .78rem; text-align: center; }
-    .calendar-day { position: relative; min-height: 42px; padding: 4px; background: #334155; color: #f8fafc; font-size: .9rem; }
-    .calendar-day.empty { visibility: hidden; }
-    .calendar-day.has-history::after { position: absolute; right: 50%; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; transform: translateX(50%); }
-    .calendar-day.selected { background: var(--accent); color: var(--accent-contrast); }
-    .calendar-day.today:not(.selected) { outline: 2px solid var(--accent); outline-offset: -2px; }
-    #selectedDateHeading { margin: 20px 0 10px; font-size: 1rem; text-align: left; }
-    .history-list { padding: 0; margin: 0; list-style: none; text-align: left; }
-    .history-list li { padding: 14px 12px; margin-bottom: 10px; border: 1px solid #334155; border-radius: 12px; background: #1e293b; color: #cbd5e1; font-size: .9rem; line-height: 1.6; }
-    .navigation {
-      position: fixed;
-      z-index: 10;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin: 0;
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-      border-top: 1px solid #334155;
-      background: rgba(15, 23, 42, .96);
-      backdrop-filter: blur(16px);
-    }
-    .navigation button { min-height: 48px; padding: 0 8px; background: transparent; color: #cbd5e1; font-size: .9rem; }
-    .navigation button[aria-current="page"] { background: var(--accent); color: var(--accent-contrast); }
+    .calendar-header { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; margin-bottom: 14px; } .calendar-header h3 { margin: 0; text-align: center; }
+    .calendar-header button { width: 44px; min-height: 44px; justify-self: center; font-size: 1.2rem; } .calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; }
+    .calendar-weekday { padding: 6px 0; color: #94a3b8; text-align: center; font-size: .78rem; } .calendar-day { position: relative; min-height: 42px; padding: 4px; background: #334155; color: #f8fafc; font-size: .9rem; }
+    .calendar-day.empty { visibility: hidden; } .calendar-day.has-history::after { position: absolute; right: 50%; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; transform: translateX(50%); }
+    .calendar-day.selected { background: var(--accent); color: var(--accent-contrast); } .calendar-day.today:not(.selected) { outline: 2px solid var(--accent); outline-offset: -2px; }
+    #selectedDateHeading { margin: 20px 0 10px; font-size: 1rem; text-align: left; } .history-list, .user-list { padding: 0; margin: 0; list-style: none; text-align: left; }
+    .history-list li, .user-card { padding: 14px 12px; margin-bottom: 10px; border: 1px solid #334155; border-radius: 12px; background: #1e293b; color: #cbd5e1; font-size: .9rem; line-height: 1.6; }
+    .user-card { display: flex; align-items: center; gap: 12px; } .user-card img, #avatarPreview { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #334155; } #avatarPreview { width: 72px; height: 72px; }
+    .user-card .user-info { flex: 1; min-width: 0; overflow-wrap: anywhere; } .user-card button { width: auto; min-width: 92px; padding: 8px 12px; font-size: .85rem; } .avatar-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .check-row { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; } .check-row input { width: 20px; height: 20px; margin: 2px 0; }
+    .navigation { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #334155; background: rgba(15,23,42,.96); backdrop-filter: blur(16px); }
+    .navigation button { min-height: 48px; padding: 0 4px; background: transparent; color: #cbd5e1; font-size: .88rem; } .navigation button[aria-current="page"] { background: var(--accent); color: var(--accent-contrast); }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <main>
-    <section id="timerScreen" aria-label="タイマー画面">
-      <h1>スリープタイマー</h1>
-      <p class="description">開始後10秒以内にスマホの電源を切ってください。電源OFF中の時間を計測します。</p>
-      <div id="status" class="status" role="status" aria-live="polite">準備ができたらタイマーを開始してください。</div>
-      <div id="time" class="time" aria-label="経過時間">00:00:00</div>
-      <button id="startButton" type="button">タイマーを開始</button>
-      <button id="resetButton" class="secondary" type="button" hidden>リセット</button>
-      <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になった時刻を電源OFFの目安として保存します。</p>
-    </section>
-
-    <section id="historyScreen" aria-labelledby="historyHeading" hidden>
-      <h2 id="historyHeading">計測履歴</h2>
-      <div class="calendar" aria-label="履歴カレンダー">
-        <div class="calendar-header">
-          <button id="previousMonthButton" type="button" aria-label="前の月">‹</button>
-          <h3 id="calendarMonth"></h3>
-          <button id="nextMonthButton" type="button" aria-label="次の月">›</button>
-        </div>
-        <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="月間カレンダー"></div>
-      </div>
-      <h3 id="selectedDateHeading"></h3>
-      <p id="historyEmpty" class="history-empty">この日の履歴はありません。</p>
-      <ul id="historyList" class="history-list"></ul>
-    </section>
-
-    <section id="settingsScreen" aria-labelledby="settingsHeading" hidden>
-      <h2 id="settingsHeading">設定</h2>
-      <div class="settings-card">
-        <h3>テーマカラー</h3>
-        <p>アプリのアクセントカラーを変更できます。この設定はこの端末に保存されます。</p>
-        <div class="theme-control">
-          <label for="themeColorInput">カラーを選択</label>
-          <input id="themeColorInput" type="color" value="#38bdf8" aria-label="テーマカラーを選択">
-        </div>
-      </div>
-      <div class="settings-card">
-        <h3>履歴のクラウド同期</h3>
-        <p>Googleアカウントにログインすると、計測履歴をクラウドと同期できます。履歴はカレンダーから日付ごとに確認できます。</p>
-        <button id="googleButton" class="google" type="button">Googleアカウントでログインして履歴を同期</button>
-        <p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p>
-        <button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button>
-      </div>
-    </section>
-  </main>
-
-  <nav class="navigation" aria-label="メインナビゲーション">
-    <button id="timerTab" type="button" aria-controls="timerScreen" aria-current="page">タイマー</button>
-    <button id="historyTab" type="button" aria-controls="historyScreen" aria-current="false">履歴</button>
-    <button id="settingsTab" type="button" aria-controls="settingsScreen" aria-current="false">設定</button>
-  </nav>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    import { getFirestore, collection, doc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
-      authDomain: "detox-smartphone.firebaseapp.com",
-      projectId: "detox-smartphone",
-      storageBucket: "detox-smartphone.firebasestorage.app",
-      messagingSenderId: "816989733182",
-      appId: "1:816989733182:web:b47e944a64abb08d10ec6f",
-      measurementId: "G-N9RDMRT29H"
-    };
-
-    const STORAGE_KEY = "detox-phone-off-timer-v1";
-    const HISTORY_KEY = "detox-phone-off-history-v1";
-    const THEME_KEY = "detox-phone-off-theme-v1";
-    const COUNTDOWN_MS = 10_000;
-    const status = document.getElementById("status");
-    const timeDisplay = document.getElementById("time");
-    const startButton = document.getElementById("startButton");
-    const resetButton = document.getElementById("resetButton");
-    const googleButton = document.getElementById("googleButton");
-    const signOutButton = document.getElementById("signOutButton");
-    const accountStatus = document.getElementById("accountStatus");
-    const historyList = document.getElementById("historyList");
-    const historyEmpty = document.getElementById("historyEmpty");
-    const calendarGrid = document.getElementById("calendarGrid");
-    const calendarMonth = document.getElementById("calendarMonth");
-    const selectedDateHeading = document.getElementById("selectedDateHeading");
-    const themeColorInput = document.getElementById("themeColorInput");
-    const timerTab = document.getElementById("timerTab");
-    const historyTab = document.getElementById("historyTab");
-    const settingsTab = document.getElementById("settingsTab");
-    const timerScreen = document.getElementById("timerScreen");
-    const historyScreen = document.getElementById("historyScreen");
-    const settingsScreen = document.getElementById("settingsScreen");
-    const screens = { timer: timerScreen, history: historyScreen, settings: settingsScreen };
-    const tabs = { timer: timerTab, history: historyTab, settings: settingsTab };
-    let session = readSession();
-    let history = readHistory();
-    let intervalId = null;
-    let auth = null;
-    let db = null;
-    let currentUser = null;
-    const now = new Date();
-    let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    let selectedDate = dateKey(now);
-
-    try {
-      const app = initializeApp(firebaseConfig);
-      auth = getAuth(app);
-      db = getFirestore(app);
-    } catch (error) {
-      console.error("Firebaseの初期化に失敗しました。", error);
-      accountStatus.textContent = "Google連携を初期化できませんでした。設定を確認してください。履歴は端末に保存されます。";
-      googleButton.disabled = true;
-    }
-
-    function showScreen(screen) {
-      for (const [name, element] of Object.entries(screens)) element.hidden = name !== screen;
-      for (const [name, tab] of Object.entries(tabs)) tab.setAttribute("aria-current", name === screen ? "page" : "false");
-      if (screen === "history") renderHistory();
-    }
-
-    timerTab.addEventListener("click", () => showScreen("timer"));
-    historyTab.addEventListener("click", () => showScreen("history"));
-    settingsTab.addEventListener("click", () => showScreen("settings"));
-
-    function dateKey(date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    }
-
-    function applyThemeColor(color) {
-      if (!/^#[0-9a-f]{6}$/i.test(color)) color = "#38bdf8";
-      const red = parseInt(color.slice(1, 3), 16);
-      const green = parseInt(color.slice(3, 5), 16);
-      const blue = parseInt(color.slice(5, 7), 16);
-      const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
-      document.documentElement.style.setProperty("--accent", color);
-      document.documentElement.style.setProperty("--accent-contrast", luminance > 0.62 ? "#082f49" : "#ffffff");
-      document.querySelector('meta[name="theme-color"]').content = color;
-      themeColorInput.value = color;
-    }
-
-    try {
-      const savedThemeColor = localStorage.getItem(THEME_KEY) || "#38bdf8";
-      applyThemeColor(savedThemeColor);
-    } catch (_) { applyThemeColor("#38bdf8"); }
-
-    themeColorInput.addEventListener("input", () => {
-      const color = themeColorInput.value;
-      applyThemeColor(color);
-      try { localStorage.setItem(THEME_KEY, color); }
-      catch (_) { console.warn("テーマカラーを端末に保存できませんでした。"); }
-    });
-
-    document.getElementById("previousMonthButton").addEventListener("click", () => {
-      displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() - 1, 1);
-      renderHistory();
-    });
-    document.getElementById("nextMonthButton").addEventListener("click", () => {
-      displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() + 1, 1);
-      renderHistory();
-    });
-
-    function readSession() {
-      try {
-        const value = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (value && ["countdown", "running", "finished", "missed"].includes(value.state)) return value;
-      } catch (_) { /* Ignore invalid or unavailable saved data. */ }
-      return null;
-    }
-
-    function readHistory() {
-      try {
-        const value = JSON.parse(localStorage.getItem(HISTORY_KEY));
-        return Array.isArray(value) ? value : [];
-      } catch (_) { return []; }
-    }
-
-    function saveHistory() {
-      history = history.slice(0, 100);
-      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
-      catch (_) { accountStatus.textContent = "端末の保存容量が不足しているため、履歴を保存できません。"; }
-      renderHistory();
-    }
-
-    function saveSession() {
-      try {
-        if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-        else localStorage.removeItem(STORAGE_KEY);
-      } catch (_) { /* The timer still works for the current page if storage is unavailable. */ }
-    }
-
-    function formatDuration(milliseconds) {
-      const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-      const hours = Math.floor(totalSeconds / 3600);
-      const minutes = Math.floor((totalSeconds % 3600) / 60);
-      const seconds = totalSeconds % 60;
-      return [hours, minutes, seconds].map(value => String(value).padStart(2, "0")).join(":");
-    }
-
-    function setStatus(message, kind = "") {
-      status.textContent = message;
-      status.className = `status ${kind}`.trim();
-    }
-
-    function renderHistory() {
-      const entriesByDate = new Map();
-      for (const entry of history) {
-        const key = dateKey(new Date(entry.finishedAt));
-        if (!entriesByDate.has(key)) entriesByDate.set(key, []);
-        entriesByDate.get(key).push(entry);
-      }
-
-      calendarMonth.textContent = displayedMonth.toLocaleDateString("ja-JP", { year: "numeric", month: "long" });
-      calendarGrid.replaceChildren();
-      for (const weekday of ["日", "月", "火", "水", "木", "金", "土"]) {
-        const label = document.createElement("div");
-        label.className = "calendar-weekday";
-        label.setAttribute("role", "columnheader");
-        label.textContent = weekday;
-        calendarGrid.append(label);
-      }
-
-      const year = displayedMonth.getFullYear();
-      const month = displayedMonth.getMonth();
-      const firstWeekday = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      for (let blank = 0; blank < firstWeekday; blank += 1) {
-        const spacer = document.createElement("div");
-        spacer.className = "calendar-day empty";
-        spacer.setAttribute("aria-hidden", "true");
-        calendarGrid.append(spacer);
-      }
-      for (let day = 1; day <= daysInMonth; day += 1) {
-        const date = new Date(year, month, day);
-        const key = dateKey(date);
-        const dayEntries = entriesByDate.get(key) || [];
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "calendar-day";
-        button.setAttribute("role", "gridcell");
-        button.setAttribute("aria-label", `${date.toLocaleDateString("ja-JP")}、履歴${dayEntries.length}件`);
-        button.setAttribute("aria-pressed", String(key === selectedDate));
-        button.textContent = String(day);
-        if (dayEntries.length) button.classList.add("has-history");
-        if (key === selectedDate) button.classList.add("selected");
-        if (key === dateKey(new Date())) button.classList.add("today");
-        button.addEventListener("click", () => {
-          selectedDate = key;
-          renderHistory();
-        });
-        calendarGrid.append(button);
-      }
-
-      const selected = new Date(`${selectedDate}T00:00:00`);
-      selectedDateHeading.textContent = `${selected.toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" })}の履歴`;
-      const selectedEntries = entriesByDate.get(selectedDate) || [];
-      historyList.replaceChildren();
-      historyEmpty.hidden = selectedEntries.length > 0;
-      for (const entry of [...selectedEntries].sort((a, b) => b.finishedAt - a.finishedAt)) {
-        const item = document.createElement("li");
-        const finishedAt = new Date(entry.finishedAt);
-        item.textContent = `${finishedAt.toLocaleTimeString("ja-JP")} — ${formatDuration(entry.elapsed)}`;
-        historyList.append(item);
-      }
-    }
-
-    async function syncHistoryEntry(entry) {
-      if (!currentUser || !db) return;
-      try {
-        await setDoc(doc(db, "users", currentUser.uid, "history", entry.id), entry);
-      } catch (error) {
-        console.error("履歴の同期に失敗しました。", error);
-        accountStatus.textContent = "履歴のクラウド同期に失敗しました。Firestoreの設定・ルールを確認してください。端末には保存されています。";
-      }
-    }
-
-    function addFinishedSessionToHistory() {
-      if (session.historySaved) return;
-      session.historySaved = true;
-      session.id ||= (crypto.randomUUID ? crypto.randomUUID() : `${session.startAt}-${Math.random().toString(36).slice(2)}`);
-      const entry = { id: session.id, startedAt: session.startAt, finishedAt: session.finishedAt, elapsed: session.elapsed };
-      if (!history.some(item => item.id === entry.id)) {
-        history.unshift(entry);
-        saveHistory();
-      }
-      saveSession();
-      void syncHistoryEntry(entry);
-    }
-
-    function startMeasuring(at) {
-      session.state = "running";
-      session.startAt = at;
-      session.powerOffDetected = true;
-      saveSession();
-    }
-
-    function finishSession() {
-      if (session.state !== "finished") {
-        session.elapsed = Math.max(0, Date.now() - session.startAt);
-        session.state = "finished";
-        session.finishedAt = Date.now();
-      }
-      addFinishedSessionToHistory();
-    }
-
-    function render() {
-      clearInterval(intervalId);
-      intervalId = null;
-      startButton.hidden = Boolean(session && ["countdown", "running"].includes(session.state));
-      resetButton.hidden = !session;
-
-      if (!session) {
-        timeDisplay.textContent = "00:00:00";
-        setStatus("準備ができたらタイマーを開始してください。");
-        return;
-      }
-      if (session.state === "countdown") {
-        const remaining = session.deadlineAt - Date.now();
-        if (remaining <= 0) {
-          session.state = "missed";
-          saveSession();
-          render();
-          return;
-        }
-        timeDisplay.textContent = formatDuration(0);
-        setStatus(`あと${Math.ceil(remaining / 1000)}秒以内に電源を切ってください。`, "warning");
-        intervalId = setInterval(render, 200);
-        return;
-      }
-      if (session.state === "running") {
-        if (document.visibilityState === "visible") {
-          finishSession();
-          render();
-          return;
-        }
-        timeDisplay.textContent = formatDuration(Date.now() - session.startAt);
-        setStatus("計測中です。電源を入れてこのページに戻ると停止します。", "running");
-        intervalId = setInterval(render, 250);
-        return;
-      }
-      if (session.state === "missed") {
-        timeDisplay.textContent = "00:00:00";
-        setStatus("10秒以内にページの非表示を検知できなかったため、計測を開始しませんでした。もう一度お試しください。", "warning");
-        return;
-      }
-      timeDisplay.textContent = formatDuration(session.elapsed);
-      setStatus("タイマー停止。おつかれさまでした！", "done");
-    }
-
-    async function loadAndMergeCloudHistory(user) {
-      accountStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} でログイン中。履歴を同期しています…`;
-      try {
-        const snapshot = await getDocs(collection(db, "users", user.uid, "history"));
-        const entriesById = new Map(history.map(entry => [entry.id, entry]));
-        snapshot.forEach(item => entriesById.set(item.id, { ...item.data(), id: item.id }));
-        history = [...entriesById.values()].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 100);
-        saveHistory();
-        await Promise.all(history.map(entry => syncHistoryEntry(entry)));
-        accountStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} でログイン中。履歴の同期完了。`;
-      } catch (error) {
-        console.error("クラウド履歴を読み込めませんでした。", error);
-        accountStatus.textContent = "クラウド履歴を読み込めませんでした。Firestoreを有効化し、セキュリティルールを設定してください。";
-      }
-    }
-
-    startButton.addEventListener("click", () => {
-      session = { state: "countdown", deadlineAt: Date.now() + COUNTDOWN_MS, powerOffDetected: false };
-      saveSession();
-      render();
-    });
-
-    resetButton.addEventListener("click", () => {
-      session = null;
-      saveSession();
-      render();
-    });
-
-    googleButton.addEventListener("click", async () => {
-      if (!auth) return;
-      googleButton.disabled = true;
-      accountStatus.textContent = "Googleアカウントに接続しています…";
-      try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-      catch (error) {
-        console.error("Googleログインに失敗しました。", error);
-        accountStatus.textContent = "ログインできませんでした。Firebase AuthenticationでGoogleログインを有効にし、承認済みドメインにこのサイトを追加してください。";
-        googleButton.disabled = false;
-      }
-    });
-
-    signOutButton.addEventListener("click", async () => {
-      try { await signOut(auth); }
-      catch (error) {
-        console.error("ログアウトに失敗しました。", error);
-        accountStatus.textContent = "ログアウトできませんでした。";
-      }
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (!session) return;
-      if (session.state === "countdown") {
-        if (document.visibilityState === "hidden") {
-          const detectedAt = Date.now();
-          if (detectedAt <= session.deadlineAt) startMeasuring(detectedAt);
-          else { session.state = "missed"; saveSession(); }
-        } else if (Date.now() >= session.deadlineAt) {
-          session.state = "missed";
-          saveSession();
-        }
-      } else if (session.state === "running" && document.visibilityState === "visible") {
-        finishSession();
-      }
-      render();
-    });
-
-    if (auth) {
-      onAuthStateChanged(auth, user => {
-        currentUser = user;
-        googleButton.hidden = Boolean(user);
-        signOutButton.hidden = !user;
-        if (user) void loadAndMergeCloudHistory(user);
-        else accountStatus.textContent = "履歴はこの端末に保存されます。Googleログインでクラウド同期できます。";
-      });
-    }
-
-    // Migrate an active timer saved by the previous version, where startAt was its 10-second deadline.
-    if (session && session.state === "countdown" && !session.deadlineAt && session.startAt) {
-      session.deadlineAt = session.startAt;
-      session.powerOffDetected = false;
-      saveSession();
-    }
-    if (session && session.state === "running" && document.visibilityState === "visible") finishSession();
-    else if (session && session.state === "countdown" && Date.now() >= session.deadlineAt) {
-      session.state = "missed";
-      saveSession();
-    }
-    renderHistory();
-    render();
-  </script>
+<main>
+  <section id="timerScreen" aria-label="タイマー画面">
+    <h1>スリープタイマー</h1><p class="description">開始後10秒以内にスマホの電源を切ってください。電源OFF中の時間を計測します。</p>
+    <div id="status" class="status" role="status" aria-live="polite">準備ができたらタイマーを開始してください。</div><div id="time" class="time">00:00:00</div>
+    <button id="startButton" type="button">タイマーを開始</button><button id="resetButton" class="secondary" type="button" hidden>リセット</button>
+    <p class="note">※ウェブページはスマホ本体の電源状態を直接検知できません。このページが非表示になった時刻を電源OFFの目安として保存します。</p>
+  </section>
+  <section id="historyScreen" aria-labelledby="historyHeading" hidden>
+    <h2 id="historyHeading">計測履歴</h2><div class="calendar"><div class="calendar-header"><button id="previousMonthButton" type="button" aria-label="前の月">‹</button><h3 id="calendarMonth"></h3><button id="nextMonthButton" type="button" aria-label="次の月">›</button></div><div class="calendar-grid" id="calendarGrid" role="grid"></div></div>
+    <h3 id="selectedDateHeading"></h3><p id="historyEmpty" class="account-status">この日の履歴はありません。</p><ul id="historyList" class="history-list"></ul>
+  </section>
+  <section id="friendsScreen" aria-labelledby="friendsHeading" hidden>
+    <h2 id="friendsHeading">フレンド</h2><p class="hint">ユーザー名で検索して友達申請できます。友達の履歴は、相手が公開を許可している場合のみ表示されます。</p>
+    <div class="panel stack"><h3>ユーザーを検索</h3><label for="userSearchInput">名前<input id="userSearchInput" type="search" maxlength="40" placeholder="ユーザー名を入力"></label><button id="searchUsersButton" type="button">検索</button><div id="searchStatus" class="account-status" role="status" aria-live="polite"></div><ul id="searchResults" class="user-list"></ul></div>
+    <div class="panel"><h3>届いた友達申請</h3><ul id="requestsList" class="user-list"></ul><p id="requestsEmpty" class="account-status">申請はありません。</p></div>
+    <div class="panel"><h3>フレンド一覧</h3><ul id="friendsList" class="user-list"></ul><p id="friendsEmpty" class="account-status">フレンドはまだいません。</p></div>
+    <div class="panel" id="friendHistoryPanel" hidden><h3 id="friendHistoryHeading">フレンドの履歴</h3><ul id="friendHistoryList" class="history-list"></ul><p id="friendHistoryEmpty" class="account-status" hidden>公開されている履歴はありません。</p></div>
+  </section>
+  <section id="settingsScreen" aria-labelledby="settingsHeading" hidden>
+    <h2 id="settingsHeading">設定</h2>
+    <div class="settings-card"><h3>テーマカラー</h3><p>アプリのアクセントカラーを変更できます。この設定はこの端末に保存されます。</p><div class="theme-control"><label for="themeColorInput">カラーを選択</label><input id="themeColorInput" type="color" value="#38bdf8"></div></div>
+    <div class="settings-card"><h3>プロフィール</h3><p>友達が検索するためのユーザー名、アイコン、自己紹介を設定できます。友達機能はGoogleログインが必要です。</p>
+      <form id="profileForm" class="stack"><label for="displayName">ユーザー名<input id="displayName" type="text" maxlength="40" autocomplete="nickname" placeholder="表示する名前" required></label>
+        <label for="avatarFile">プロフィール画像<span class="avatar-row"><img id="avatarPreview" alt="プロフィール画像のプレビュー"><input id="avatarFile" type="file" accept="image/*"></span></label>
+        <label for="bioInput">自己紹介<textarea id="bioInput" maxlength="240" placeholder="ひとこと自己紹介（任意）"></textarea></label>
+        <label class="check-row"><input id="shareHistoryInput" type="checkbox"><span>フレンドに自分の計測履歴を見せる</span></label>
+        <button id="saveProfileButton" type="submit">プロフィールを保存</button></form>
+      <p id="profileStatus" class="account-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="settings-card"><h3>履歴のクラウド同期</h3><p>Googleアカウントにログインすると、プロフィールと計測履歴をクラウドと同期できます。</p><button id="googleButton" class="google" type="button">Googleアカウントでログイン</button><p id="accountStatus" class="account-status" role="status" aria-live="polite">履歴はこの端末に保存されます。</p><button id="signOutButton" class="secondary" type="button" hidden>ログアウト</button></div>
+  </section>
+</main>
+<nav class="navigation" aria-label="メインナビゲーション"><button id="timerTab" type="button" aria-controls="timerScreen" aria-current="page">タイマー</button><button id="historyTab" type="button" aria-controls="historyScreen" aria-current="false">履歴</button><button id="friendsTab" type="button" aria-controls="friendsScreen" aria-current="false">フレンド</button><button id="settingsTab" type="button" aria-controls="settingsScreen" aria-current="false">設定</button></nav>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  import { getFirestore, collection, doc, getDoc, getDocs, setDoc, query, where, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+  const firebaseConfig = { apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs", authDomain: "detox-smartphone.firebaseapp.com", projectId: "detox-smartphone", storageBucket: "detox-smartphone.firebasestorage.app", messagingSenderId: "816989733182", appId: "1:816989733182:web:b47e944a64abb08d10ec6f", measurementId: "G-N9RDMRT29H" };
+  const STORAGE_KEY = "detox-phone-off-timer-v1", HISTORY_KEY = "detox-phone-off-history-v1", THEME_KEY = "detox-phone-off-theme-v1", PROFILE_KEY = "detox-smartphone-profile-v1", COUNTDOWN_MS = 10000;
+  const $ = id => document.getElementById(id);
+  const status = $("status"), timeDisplay = $("time"), startButton = $("startButton"), resetButton = $("resetButton"), googleButton = $("googleButton"), signOutButton = $("signOutButton"), accountStatus = $("accountStatus");
+  const historyList = $("historyList"), historyEmpty = $("historyEmpty"), calendarGrid = $("calendarGrid"), calendarMonth = $("calendarMonth"), selectedDateHeading = $("selectedDateHeading");
+  const themeColorInput = $("themeColorInput"), timerTab = $("timerTab"), historyTab = $("historyTab"), friendsTab = $("friendsTab"), settingsTab = $("settingsTab");
+  const screens = { timer: $("timerScreen"), history: $("historyScreen"), friends: $("friendsScreen"), settings: $("settingsScreen") }, tabs = { timer: timerTab, history: historyTab, friends: friendsTab, settings: settingsTab };
+  const fallbackAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E?%3C/text%3E%3C/svg%3E";
+  let session = readSession(), history = readHistory(), intervalId = null, auth = null, db = null, currentUser = null, profile = readProfile(), photoData = profile.photo || "";
+  let displayedMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1), selectedDate = dateKey(new Date()), friendsCache = [];
+  try { const app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app); } catch (error) { console.error(error); accountStatus.textContent = "Firebaseを初期化できませんでした。"; }
+  function readSession() { try { const v = JSON.parse(localStorage.getItem(STORAGE_KEY)); return v && ["countdown","running","finished","missed"].includes(v.state) ? v : null; } catch (_) { return null; } }
+  function readHistory() { try { const v = JSON.parse(localStorage.getItem(HISTORY_KEY)); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+  function readProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}") || {}; } catch (_) { return {}; } }
+  function dateKey(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
+  function formatDuration(ms) { const s = Math.max(0, Math.floor(ms/1000)); return [Math.floor(s/3600), Math.floor(s%3600/60), s%60].map(n=>String(n).padStart(2,"0")).join(":"); }
+  function saveSession() { try { session ? localStorage.setItem(STORAGE_KEY, JSON.stringify(session)) : localStorage.removeItem(STORAGE_KEY); } catch (_) {} }
+  function saveHistory() { history = history.slice(0,100); try { localStorage.setItem(HISTORY_KEY,JSON.stringify(history)); } catch (_) { accountStatus.textContent = "端末の保存容量が不足しているため、履歴を保存できません。"; } renderHistory(); }
+  function setStatus(message, kind="") { status.textContent=message; status.className=`status ${kind}`.trim(); }
+  function applyThemeColor(color) { if (!/^#[0-9a-f]{6}$/i.test(color)) color="#38bdf8"; const r=parseInt(color.slice(1,3),16),g=parseInt(color.slice(3,5),16),b=parseInt(color.slice(5,7),16); document.documentElement.style.setProperty("--accent",color); document.documentElement.style.setProperty("--accent-contrast",(0.299*r+0.587*g+0.114*b)/255>0.62?"#082f49":"#ffffff"); document.querySelector('meta[name="theme-color"]').content=color; themeColorInput.value=color; }
+  try { applyThemeColor(localStorage.getItem(THEME_KEY)||"#38bdf8"); } catch (_) { applyThemeColor("#38bdf8"); }
+  themeColorInput.addEventListener("input",()=>{applyThemeColor(themeColorInput.value);try{localStorage.setItem(THEME_KEY,themeColorInput.value);}catch(_) {}});
+  function showScreen(name) { for(const [key,element] of Object.entries(screens)) element.hidden=key!==name; for(const [key,tab] of Object.entries(tabs)) tab.setAttribute("aria-current",key===name?"page":"false"); if(name==="history") renderHistory(); if(name==="friends") void refreshSocial(); }
+  timerTab.onclick=()=>showScreen("timer"); historyTab.onclick=()=>showScreen("history"); friendsTab.onclick=()=>showScreen("friends"); settingsTab.onclick=()=>showScreen("settings");
+  function renderHistory() {
+    const entriesByDate=new Map(); for(const entry of history){if(!Number.isFinite(entry.finishedAt))continue;const key=dateKey(new Date(entry.finishedAt));if(!entriesByDate.has(key))entriesByDate.set(key,[]);entriesByDate.get(key).push(entry);}
+    calendarMonth.textContent=displayedMonth.toLocaleDateString("ja-JP",{year:"numeric",month:"long"});calendarGrid.replaceChildren();
+    for(const weekday of ["日","月","火","水","木","金","土"]){const el=document.createElement("div");el.className="calendar-weekday";el.setAttribute("role","columnheader");el.textContent=weekday;calendarGrid.append(el);}
+    const year=displayedMonth.getFullYear(),month=displayedMonth.getMonth(),offset=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
+    for(let i=0;i<offset;i++){const blank=document.createElement("div");blank.className="calendar-day empty";calendarGrid.append(blank);}
+    for(let day=1;day<=days;day++){const d=new Date(year,month,day),key=dateKey(d),items=entriesByDate.get(key)||[],button=document.createElement("button");button.type="button";button.className="calendar-day";button.textContent=String(day);button.setAttribute("aria-label",`${d.toLocaleDateString("ja-JP")}、履歴${items.length}件`);if(items.length)button.classList.add("has-history");if(key===selectedDate)button.classList.add("selected");if(key===dateKey(new Date()))button.classList.add("today");button.onclick=()=>{selectedDate=key;renderHistory();};calendarGrid.append(button);}
+    const selected=new Date(`${selectedDate}T00:00:00`),entries=entriesByDate.get(selectedDate)||[];selectedDateHeading.textContent=`${selected.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric"})}の履歴`;historyList.replaceChildren();historyEmpty.hidden=entries.length>0;
+    for(const entry of [...entries].sort((a,b)=>b.finishedAt-a.finishedAt)){const li=document.createElement("li");li.textContent=`${new Date(entry.finishedAt).toLocaleTimeString("ja-JP")} — ${formatDuration(entry.elapsed)}`;historyList.append(li);}
+  }
+  $("previousMonthButton").onclick=()=>{displayedMonth=new Date(displayedMonth.getFullYear(),displayedMonth.getMonth()-1,1);renderHistory();};$("nextMonthButton").onclick=()=>{displayedMonth=new Date(displayedMonth.getFullYear(),displayedMonth.getMonth()+1,1);renderHistory();};
+  async function syncHistoryEntry(entry) { if(!currentUser||!db)return;try{await setDoc(doc(db,"users",currentUser.uid,"history",entry.id),entry);}catch(error){console.warn("履歴同期失敗",error);} }
+  function addFinishedSessionToHistory(){if(session.historySaved)return;session.historySaved=true;session.id ||= (crypto.randomUUID?crypto.randomUUID():`${session.startAt}-${Math.random().toString(36).slice(2)}`);const entry={id:session.id,startedAt:session.startAt,finishedAt:session.finishedAt,elapsed:session.elapsed};if(!history.some(item=>item.id===entry.id)){history.unshift(entry);saveHistory();}saveSession();void syncHistoryEntry(entry);}
+  function renderTimer(){clearInterval(intervalId);intervalId=null;startButton.hidden=Boolean(session&&["countdown","running"].includes(session.state));resetButton.hidden=!session;if(!session){timeDisplay.textContent="00:00:00";setStatus("準備ができたらタイマーを開始してください。");return;}if(session.state==="countdown"){const left=session.deadlineAt-Date.now();if(left<=0){session.state="missed";saveSession();renderTimer();return;}timeDisplay.textContent="00:00:00";setStatus(`あと${Math.ceil(left/1000)}秒以内に電源を切ってください。`,"warning");intervalId=setInterval(renderTimer,200);return;}if(session.state==="running"){if(document.visibilityState==="visible"){finishSession();renderTimer();return;}timeDisplay.textContent=formatDuration(Date.now()-session.startAt);setStatus("計測中です。電源を入れてこのページに戻ると停止します。","running");intervalId=setInterval(renderTimer,250);return;}if(session.state==="missed"){timeDisplay.textContent="00:00:00";setStatus("10秒以内にページの非表示を検知できませんでした。もう一度お試しください。","warning");return;}timeDisplay.textContent=formatDuration(session.elapsed);setStatus("タイマー停止。おつかれさまでした！","done");}
+  function finishSession(){if(session.state!=="finished"){session.elapsed=Math.max(0,Date.now()-session.startAt);session.state="finished";session.finishedAt=Date.now();}addFinishedSessionToHistory();}
+  startButton.onclick=()=>{session={state:"countdown",deadlineAt:Date.now()+COUNTDOWN_MS,powerOffDetected:false};saveSession();renderTimer();};resetButton.onclick=()=>{session=null;saveSession();renderTimer();};
+  document.addEventListener("visibilitychange",()=>{if(!session)return;if(session.state==="countdown"){if(document.visibilityState==="hidden"){const at=Date.now();if(at<=session.deadlineAt){session.state="running";session.startAt=at;session.powerOffDetected=true;saveSession();}else{session.state="missed";saveSession();}}else if(Date.now()>=session.deadlineAt){session.state="missed";saveSession();}}else if(session.state==="running"&&document.visibilityState==="visible")finishSession();renderTimer();});
+  async function loadCloudHistory(user){accountStatus.textContent="ログイン中。履歴を同期しています…";try{const snap=await getDocs(collection(db,"users",user.uid,"history")),map=new Map(history.map(e=>[e.id,e]));snap.forEach(item=>map.set(item.id,{...item.data(),id:item.id}));history=[...map.values()].sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,100);saveHistory();await Promise.all(history.map(syncHistoryEntry));accountStatus.textContent="履歴の同期が完了しました。";}catch(error){console.warn(error);accountStatus.textContent="履歴を同期できませんでした。Firestoreのルールを確認してください。";}}
+  function setProfileForm(value={}){$("displayName").value=value.name||"";$("bioInput").value=value.bio||"";photoData=value.photo||"";$("avatarPreview").src=photoData||fallbackAvatar;$("shareHistoryInput").checked=Boolean(value.shareHistory);}
+  setProfileForm(profile);
+  $("avatarFile").addEventListener("change",()=>{const file=$("avatarFile").files?.[0];if(!file)return;if(!file.type.startsWith("image/")){profileStatus.textContent="画像ファイルを選択してください。";return;}const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const scale=Math.min(1,256/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);photoData=canvas.toDataURL("image/jpeg",.75);$("avatarPreview").src=photoData;};image.src=reader.result;};reader.readAsDataURL(file);});
+  $("profileForm").addEventListener("submit",async event=>{event.preventDefault();const name=$("displayName").value.trim();if(!name){$("displayName").focus();return;}profile={name,bio:$("bioInput").value.trim(),photo:photoData,shareHistory:$("shareHistoryInput").checked,updatedAt:Date.now()};try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));if(currentUser&&db){await setDoc(doc(db,"profiles",currentUser.uid),{...profile,usernameKey:name.toLocaleLowerCase("ja").trim(),uid:currentUser.uid},{merge:true});await setDoc(doc(db,"users",currentUser.uid,"profile","settings"),profile,{merge:true});$("profileStatus").textContent="プロフィールを端末とアカウントに保存しました。";}else $("profileStatus").textContent="この端末に保存しました。友達機能と検索用公開にはGoogleログインが必要です。";}catch(error){console.error(error);$("profileStatus").textContent="保存に失敗しました。Firestoreのセキュリティルールを確認してください。";}});
+  function normalizeName(value){return value.toLocaleLowerCase("ja").trim();}
+  function pairId(a,b){return [a,b].sort().join("_");}
+  function makeUserCard(user,actionLabel,action){const li=document.createElement("li");li.className="user-card";const img=document.createElement("img");img.src=user.photo||fallbackAvatar;img.alt="";const info=document.createElement("div");info.className="user-info";const strong=document.createElement("strong");strong.textContent=user.name||"名前未設定";info.append(strong);if(user.bio){const bio=document.createElement("div");bio.textContent=user.bio;info.append(bio);}li.append(img,info);if(action){const button=document.createElement("button");button.type="button";button.textContent=actionLabel;button.onclick=action;li.append(button);}return li;}
+  async function refreshSocial(){if(!currentUser||!db){$("searchStatus").textContent="フレンド機能を使うには、設定からGoogleアカウントにログインしてください。";$("searchUsersButton").disabled=true;return;}$("searchUsersButton").disabled=false;try{const requestSnap=await getDocs(collection(db,"friendRequests",currentUser.uid,"requests"));$("requestsList").replaceChildren();const incoming=[];requestSnap.forEach(s=>{if(s.data().status==="pending")incoming.push({id:s.id,...s.data()});});$("requestsEmpty").hidden=incoming.length>0;for(const req of incoming){let user={name:req.senderName||"ユーザー",photo:req.senderPhoto||"",uid:req.senderId};try{const p=await getDoc(doc(db,"profiles",req.senderId));if(p.exists())user={...p.data(),uid:req.senderId};}catch(_){}$("requestsList").append(makeUserCard(user,"承認",()=>void acceptRequest(req)));}
+      const fs=await getDocs(query(collection(db,"friendships"),where("members","array-contains",currentUser.uid)));friendsCache=[];fs.forEach(s=>{const f=s.data(),uid=f.members.find(x=>x!==currentUser.uid);if(uid)friendsCache.push(uid);});$("friendsList").replaceChildren();$("friendsEmpty").hidden=friendsCache.length>0;for(const uid of friendsCache){try{const p=await getDoc(doc(db,"profiles",uid));if(p.exists()){$("friendsList").append(makeUserCard({...p.data(),uid},"履歴を見る",()=>void showFriendHistory({...p.data(),uid})));}}catch(error){console.warn(error);}}}catch(error){console.error(error);$("searchStatus").textContent="フレンド情報を読み込めません。Firestoreルールを確認してください。";}}
+  async function acceptRequest(req){try{const requestRef=doc(db,"friendRequests",currentUser.uid,"requests",req.senderId),friendshipRef=doc(db,"friendships",pairId(currentUser.uid,req.senderId));await runTransaction(db,async tx=>{tx.update(requestRef,{status:"accepted",respondedAt:Date.now()});tx.set(friendshipRef,{members:[currentUser.uid,req.senderId],createdAt:Date.now()});});await refreshSocial();}catch(error){console.error(error);$("searchStatus").textContent="申請を承認できませんでした。ルールを確認してください。";}}
+  $("searchUsersButton").onclick=async()=>{if(!currentUser||!db){$("searchStatus").textContent="先にGoogleログインしてください。";return;}const term=normalizeName($("userSearchInput").value);if(!term){$("searchStatus").textContent="ユーザー名を入力してください。";return;}$("searchStatus").textContent="検索中…";$("searchResults").replaceChildren();try{const q=query(collection(db,"profiles"),where("usernameKey",">=",term),where("usernameKey","<=",term+"\uf8ff"));const snap=await getDocs(q),already=new Set(friendsCache);let count=0;for(const item of snap.docs){const user={...item.data(),uid:item.id};if(user.uid===currentUser.uid)continue;count++;const reqRef=doc(db,"friendRequests",user.uid,"requests",currentUser.uid),existing=await getDoc(reqRef);let label="申請";let handler=async()=>{try{await setDoc(reqRef,{senderId:currentUser.uid,senderName:profile.name||currentUser.displayName||"ユーザー",senderPhoto:profile.photo||"",status:"pending",createdAt:Date.now()});label="申請済み";$("searchStatus").textContent="友達申請を送りました。";await refreshSocial();}catch(error){console.error(error);$("searchStatus").textContent="申請できませんでした。";}};if(already.has(user.uid)){label="フレンド";handler=null;}else if(existing.exists()){label=existing.data().status==="pending"?"申請済み":"申請";handler=existing.data().status==="pending"?null:handler;}$("searchResults").append(makeUserCard(user,label,handler));}$("searchStatus").textContent=count?`${count}人が見つかりました。`:"ユーザーが見つかりませんでした。";}catch(error){console.error(error);$("searchStatus").textContent="検索に失敗しました。Firestoreのセキュリティルールを適用してください。";}};
+  async function showFriendHistory(user){$("friendHistoryPanel").hidden=false;$("friendHistoryHeading").textContent=`${user.name||"フレンド"}さんの履歴`;$("friendHistoryList").replaceChildren();$("friendHistoryEmpty").hidden=true;try{const profileSnap=await getDoc(doc(db,"profiles",user.uid));if(!profileSnap.exists()||!profileSnap.data().shareHistory){$("friendHistoryEmpty").textContent="このユーザーは履歴を公開していません。";$("friendHistoryEmpty").hidden=false;return;}const snap=await getDocs(collection(db,"users",user.uid,"history"));if(snap.empty){$("friendHistoryEmpty").textContent="公開されている履歴はありません。";$("friendHistoryEmpty").hidden=false;return;}const rows=[];snap.forEach(s=>rows.push(s.data()));rows.sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,100).forEach(entry=>{const li=document.createElement("li");li.textContent=`${new Date(entry.finishedAt).toLocaleString("ja-JP")} — ${formatDuration(entry.elapsed)}`;$("friendHistoryList").append(li);});}catch(error){console.error(error);$("friendHistoryEmpty").textContent="履歴を読み込めませんでした。公開設定またはFirestoreルールをご確認ください。";$("friendHistoryEmpty").hidden=false;}}
+  googleButton.onclick=async()=>{if(!auth)return;googleButton.disabled=true;accountStatus.textContent="Googleアカウントに接続しています…";try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(error){console.error(error);accountStatus.textContent="ログインできませんでした。Firebase AuthenticationのGoogleログイン設定を確認してください。";googleButton.disabled=false;}};
+  signOutButton.onclick=async()=>{try{await signOut(auth);}catch(error){accountStatus.textContent="ログアウトできませんでした。";}};
+  if(auth)onAuthStateChanged(auth,async user=>{currentUser=user;googleButton.hidden=Boolean(user);signOutButton.hidden=!user;if(user){accountStatus.textContent=`${user.displayName||"Googleアカウント"} でログイン中。`;try{const snap=await getDoc(doc(db,"users",user.uid,"profile","settings")),cloud=snap.exists()?snap.data():{},pub=await getDoc(doc(db,"profiles",user.uid));profile={...cloud,...(pub.exists()?pub.data():{})};if(!profile.name)profile.name=user.displayName||"";if(!profile.photo)profile.photo=user.photoURL||"";setProfileForm(profile);localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));if(profile.name&&!pub.exists())await setDoc(doc(db,"profiles",user.uid),{...profile,usernameKey:normalizeName(profile.name),uid:user.uid},{merge:true});}catch(error){console.warn("profile load",error);}await loadCloudHistory(user);if(!$("friendsScreen").hidden)await refreshSocial();}else{accountStatus.textContent="履歴はこの端末に保存されます。Googleログインでクラウド同期できます。";$("searchUsersButton").disabled=true;}});
+  renderHistory();if(session&&session.state==="countdown"&&!session.deadlineAt&&session.startAt){session.deadlineAt=session.startAt;session.powerOffDetected=false;saveSession();}if(session&&session.state==="running"&&document.visibilityState==="visible")finishSession();else if(session&&session.state==="countdown"&&Date.now()>=session.deadlineAt){session.state="missed";saveSession();}renderTimer();
+</script>
 </body>
 </html>
