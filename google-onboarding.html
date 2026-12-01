@@ -27,7 +27,8 @@
     button:disabled { opacity: .6; cursor: wait; }
     button:focus-visible, .continue:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     #message { min-height: 1.5em; margin: 16px 0 0; color: #cbd5e1; font-size: .9rem; line-height: 1.5; }
-    .sync-status { margin: 8px 0 0; color: #94a3b8; font-size: .85rem; }
+    .sync-status { margin: 8px 0 0; padding: 10px 12px; border: 2px solid transparent; border-radius: 10px; color: #94a3b8; font-size: .85rem; line-height: 1.5; transition: border-color .2s ease, color .2s ease, background-color .2s ease; }
+    .sync-status.is-complete { border-color: #22c55e; background: rgba(20, 83, 45, .28); color: #bbf7d0; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -85,6 +86,11 @@
     let photoData = "";
     const fallbackAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E%3F%3C/text%3E%3C/svg%3E";
 
+    function setSyncStatus(text, complete = false) {
+      syncStatus.textContent = text;
+      syncStatus.classList.toggle("is-complete", complete);
+    }
+
     function loadLocalProfile() {
       try {
         const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
@@ -133,10 +139,10 @@
         currentUser = user;
         connectButton.hidden = Boolean(user);
         if (!user) {
-          syncStatus.textContent = "プロフィールはこの端末に保存されます。Google連携するとクラウドにも同期されます。";
+          setSyncStatus("プロフィールはこの端末に保存されます。Google連携するとクラウドにも同期されます。");
           return;
         }
-        syncStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} で接続中。プロフィールを同期しています…`;
+        setSyncStatus(`${user.displayName || user.email || "Googleアカウント"} で接続中。プロフィールを同期しています…`);
         try {
           const profileSnapshot = await getDoc(doc(db, "users", user.uid, "profile", "settings"));
           const cloudProfile = profileSnapshot.exists() ? profileSnapshot.data() : {};
@@ -145,16 +151,16 @@
           bioInput.value = cloudProfile.bio || localProfile.bio || "";
           photoData = cloudProfile.photo || localProfile.photo || user.photoURL || "";
           avatarPreview.src = photoData || fallbackAvatar;
-          syncStatus.textContent = "Googleアカウントに接続中。保存するとプロフィールがクラウドに同期されます。";
+          setSyncStatus("Google連携が完了しました。プロフィールは保存するとクラウドに同期されます。", true);
         } catch (error) {
           console.error("プロフィールを読み込めませんでした。", error);
-          syncStatus.textContent = "クラウドプロフィールを読み込めませんでした。入力内容は端末に保存できます。";
+          setSyncStatus("クラウドプロフィールを読み込めませんでした。入力内容は端末に保存できます。");
         }
       });
     } catch (error) {
       console.error("Firebaseの初期化に失敗しました。", error);
       connectButton.disabled = true;
-      syncStatus.textContent = "Google連携を初期化できませんでした。プロフィールは端末に保存できます。";
+      setSyncStatus("Google連携を初期化できませんでした。プロフィールは端末に保存できます。");
     }
 
     connectButton.addEventListener("click", async () => {
@@ -164,9 +170,11 @@
       try {
         await signInWithPopup(auth, new GoogleAuthProvider());
         message.textContent = "Google連携が完了しました。プロフィールを保存してください。";
+        setSyncStatus("Google連携が完了しました。プロフィールは保存するとクラウドに同期されます。", true);
       } catch (error) {
         console.error("Googleログインに失敗しました。", error);
         message.textContent = "連携できませんでした。Firebase Authenticationの設定を確認して、もう一度お試しください。";
+        setSyncStatus("Google連携に失敗しました。設定を確認して、もう一度お試しください。");
       } finally {
         connectButton.disabled = Boolean(currentUser);
       }
@@ -182,18 +190,20 @@
       }
       saveButton.disabled = true;
       message.textContent = "プロフィールを保存しています…";
+      setSyncStatus("プロフィールを保存しています…");
       try {
         localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
         if (currentUser && db) {
           await setDoc(doc(db, "users", currentUser.uid, "profile", "settings"), profile, { merge: true });
-          syncStatus.textContent = "プロフィールを端末とGoogleアカウントに保存しました。";
+          setSyncStatus("プロフィールのクラウド同期が完了しました。端末とGoogleアカウントに保存されています。", true);
         } else {
-          syncStatus.textContent = "プロフィールをこの端末に保存しました。Google連携するとクラウドにも同期できます。";
+          setSyncStatus("プロフィールの保存が完了しました。この端末に保存されています。", true);
         }
         message.textContent = "保存しました。アプリを開きます。";
         window.location.assign("index.html");
       } catch (error) {
         console.error("プロフィールの保存に失敗しました。", error);
+        setSyncStatus(currentUser ? "端末には保存できましたが、Googleへの同期に失敗しました。" : "プロフィールを保存できませんでした。");
         message.textContent = currentUser ? "端末には保存できましたが、Googleへの同期に失敗しました。Firestoreの設定・ルールを確認してください。" : "保存できませんでした。ブラウザーの保存設定を確認してください。";
       } finally {
         saveButton.disabled = false;
