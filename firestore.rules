@@ -9,21 +9,28 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(a)/friends/$(b));
     }
 
+    // Public directory fields are searchable by authenticated users.
     match /profiles/{uid} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
         && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40
         && request.resource.data.bio is string
         && request.resource.data.bio.size() <= 240
-        && request.resource.data.shareHistory is bool;
+        && request.resource.data.shareHistory is bool
+        && request.resource.data.usernameKey is string
+        && request.resource.data.uid == uid;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
+    // Private profile settings are readable/writable only by their owner.
     match /users/{uid}/profile/{profileId} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
+    // A user's history is private unless they opted in and the reader is a friend.
     match /users/{uid}/history/{entryId} {
       allow read: if signedIn() && (request.auth.uid == uid
         || (get(/databases/$(database)/documents/profiles/$(uid)).data.shareHistory == true
@@ -31,7 +38,7 @@ service cloud.firestore {
       allow create, update, delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Each accepted relationship is mirrored at both users/{uid}/friends/{friendUid} paths.
+    // Friendship is mirrored under both users/{uid}/friends/{friendUid} paths.
     match /users/{uid}/friends/{friendUid} {
       allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
       allow create: if signedIn()
@@ -45,13 +52,16 @@ service cloud.firestore {
       allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
     }
 
+    // A sender creates a request under the recipient; only the recipient can accept it.
     match /friendRequests/{recipientUid}/requests/{senderUid} {
       allow read: if signedIn() && (request.auth.uid == recipientUid || request.auth.uid == senderUid);
-      allow create: if signedIn() && request.auth.uid == senderUid
+      allow create: if signedIn()
+        && request.auth.uid == senderUid
         && senderUid != recipientUid
         && request.resource.data.senderId == senderUid
         && request.resource.data.status == 'pending';
-      allow update: if signedIn() && request.auth.uid == recipientUid
+      allow update: if signedIn()
+        && request.auth.uid == recipientUid
         && resource.data.status == 'pending'
         && request.resource.data.senderId == resource.data.senderId
         && request.resource.data.status in ['accepted', 'rejected'];
