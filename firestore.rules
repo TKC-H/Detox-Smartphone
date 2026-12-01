@@ -17,9 +17,6 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40
-        && request.resource.data.bio is string
-        && request.resource.data.bio.size() <= 240
-        && request.resource.data.shareHistory is bool
         && request.resource.data.usernameKey is string
         && request.resource.data.uid == uid;
       allow delete: if signedIn() && request.auth.uid == uid;
