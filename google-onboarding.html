@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Google連携 | デトックスマホ</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101827; color: #f8fafc; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; min-height: 100dvh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at top, #1d4560, #101827 60%); }
+    main { width: min(100%, 440px); padding: 28px; border: 1px solid #334155; border-radius: 20px; background: rgba(15, 23, 42, .88); text-align: center; box-shadow: 0 20px 60px #0005; }
+    .icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 20px; background: #1e293b; font-size: 30px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    p { color: #cbd5e1; line-height: 1.7; }
+    .actions { margin-top: 24px; }
+    button, .continue { display: grid; place-items: center; width: 100%; min-height: 54px; padding: 12px 16px; border: 0; border-radius: 14px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    button { background: #f8fafc; color: #1e293b; }
+    button:hover, .continue:hover { filter: brightness(1.1); }
+    .continue { margin-top: 12px; background: #334155; color: #f8fafc; }
+    button:focus-visible, .continue:focus-visible { outline: 3px solid #38bdf8; outline-offset: 3px; }
+    #message { min-height: 1.5em; margin: 16px 0 0; font-size: .9rem; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="icon" aria-hidden="true">☁️</div>
+    <h1>Googleと連携しますか？</h1>
+    <p>Googleアカウントを連携すると、計測履歴をクラウドに保存して、ほかの端末とも同期できます。連携せずにこの端末だけで使うこともできます。</p>
+    <div class="actions">
+      <button id="connectButton" type="button">Googleと連携する</button>
+      <a class="continue" href="index.html">連携せずに続ける</a>
+    </div>
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
+      authDomain: "detox-smartphone.firebaseapp.com",
+      projectId: "detox-smartphone",
+      storageBucket: "detox-smartphone.firebasestorage.app",
+      messagingSenderId: "816989733182",
+      appId: "1:816989733182:web:b47e944a64abb08d10ec6f",
+      measurementId: "G-N9RDMRT29H"
+    };
+    const button = document.getElementById("connectButton");
+    const message = document.getElementById("message");
+    let auth;
+    try {
+      auth = getAuth(initializeApp(firebaseConfig));
+      onAuthStateChanged(auth, user => {
+        if (user) window.location.replace("index.html");
+      });
+    } catch (error) {
+      console.error("Firebaseの初期化に失敗しました。", error);
+      message.textContent = "Google連携を初期化できませんでした。設定を確認するか、連携せずに続けてください。";
+      button.disabled = true;
+    }
+    button.addEventListener("click", async () => {
+      if (!auth) return;
+      button.disabled = true;
+      message.textContent = "Googleアカウントに接続しています…";
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (error) {
+        console.error("Googleログインに失敗しました。", error);
+        message.textContent = "連携できませんでした。もう一度お試しいただくか、連携せずに続けてください。";
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
