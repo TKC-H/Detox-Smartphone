@@ -4,39 +4,61 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <title>Google連携 | デトックスマホ</title>
+  <title>プロフィール設定 | デトックスマホ</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101827; color: #f8fafc; }
     * { box-sizing: border-box; }
     body { min-height: 100vh; min-height: 100dvh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at top, #1d4560, #101827 60%); }
-    main { width: min(100%, 440px); padding: 28px; border: 1px solid #334155; border-radius: 20px; background: rgba(15, 23, 42, .88); text-align: center; box-shadow: 0 20px 60px #0005; }
-    .icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 20px; background: #1e293b; font-size: 30px; }
-    h1 { margin: 0; font-size: 1.5rem; }
-    p { color: #cbd5e1; line-height: 1.7; }
-    .actions { margin-top: 24px; }
-    button, .continue { display: grid; place-items: center; width: 100%; min-height: 54px; padding: 12px 16px; border: 0; border-radius: 14px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
-    button { background: #f8fafc; color: #1e293b; }
-    button:hover, .continue:hover { filter: brightness(1.1); }
-    .continue { margin-top: 12px; background: #334155; color: #f8fafc; }
-    button:focus-visible, .continue:focus-visible { outline: 3px solid #38bdf8; outline-offset: 3px; }
-    #message { min-height: 1.5em; margin: 16px 0 0; font-size: .9rem; }
+    main { width: min(100%, 480px); padding: 28px; border: 1px solid #334155; border-radius: 20px; background: rgba(15, 23, 42, .92); box-shadow: 0 20px 60px #0005; }
+    h1 { margin: 0; text-align: center; font-size: 1.5rem; }
+    .intro, .help { color: #cbd5e1; line-height: 1.7; }
+    .intro { text-align: center; }
+    form { display: grid; gap: 16px; margin-top: 24px; }
+    label { display: grid; gap: 8px; color: #e2e8f0; font-weight: 650; }
+    input[type="text"], textarea { width: 100%; padding: 12px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; color: #f8fafc; font: inherit; }
+    textarea { min-height: 100px; resize: vertical; }
+    .avatar-row { display: flex; align-items: center; gap: 16px; }
+    #avatarPreview { width: 76px; height: 76px; border: 1px solid #475569; border-radius: 50%; background: #1e293b; object-fit: cover; }
+    input[type="file"] { max-width: 100%; color: #cbd5e1; }
+    button, .continue { display: grid; place-items: center; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    button { background: #38bdf8; color: #082f49; }
+    button.google { margin-top: 12px; background: #f8fafc; color: #1e293b; }
+    .continue { margin-top: 10px; background: #334155; color: #f8fafc; }
+    button:disabled { opacity: .6; cursor: wait; }
+    button:focus-visible, .continue:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #message { min-height: 1.5em; margin: 16px 0 0; color: #cbd5e1; font-size: .9rem; line-height: 1.5; }
+    .sync-status { margin: 8px 0 0; color: #94a3b8; font-size: .85rem; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <div class="icon" aria-hidden="true">☁️</div>
-    <h1>Googleと連携しますか？</h1>
-    <p>Googleアカウントを連携すると、計測履歴をクラウドに保存して、ほかの端末とも同期できます。連携せずにこの端末だけで使うこともできます。</p>
-    <div class="actions">
-      <button id="connectButton" type="button">Googleと連携する</button>
-      <a class="continue" href="index.html">連携せずに続ける</a>
-    </div>
+    <h1>プロフィールを設定</h1>
+    <p class="intro">名前やアイコン、自己紹介を設定できます。Google連携すると、プロフィールと計測履歴をクラウドに保存して、ほかの端末でも利用できます。</p>
+    <form id="profileForm">
+      <label for="displayName">名前
+        <input id="displayName" type="text" maxlength="40" autocomplete="name" placeholder="表示する名前" required>
+      </label>
+      <label for="avatarFile">プロフィール画像
+        <span class="avatar-row">
+          <img id="avatarPreview" alt="プロフィール画像のプレビュー">
+          <input id="avatarFile" type="file" accept="image/*">
+        </span>
+      </label>
+      <label for="bio">自己紹介
+        <textarea id="bio" maxlength="240" placeholder="ひとこと自己紹介（任意）"></textarea>
+      </label>
+      <button id="saveButton" type="submit">プロフィールを保存してアプリへ</button>
+    </form>
+    <p id="syncStatus" class="sync-status" role="status" aria-live="polite">プロフィールはこの端末に保存されます。</p>
+    <button id="connectButton" class="google" type="button">Googleと連携して同期する</button>
+    <a class="continue" href="index.html">連携せずにアプリへ進む</a>
     <p id="message" role="status" aria-live="polite"></p>
   </main>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
@@ -47,31 +69,145 @@
       appId: "1:816989733182:web:b47e944a64abb08d10ec6f",
       measurementId: "G-N9RDMRT29H"
     };
-    const button = document.getElementById("connectButton");
+    const PROFILE_KEY = "detox-smartphone-profile-v1";
+    const form = document.getElementById("profileForm");
+    const nameInput = document.getElementById("displayName");
+    const bioInput = document.getElementById("bio");
+    const avatarFile = document.getElementById("avatarFile");
+    const avatarPreview = document.getElementById("avatarPreview");
+    const saveButton = document.getElementById("saveButton");
+    const connectButton = document.getElementById("connectButton");
+    const syncStatus = document.getElementById("syncStatus");
     const message = document.getElementById("message");
-    let auth;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let photoData = "";
+    const fallbackAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E%3F%3C/text%3E%3C/svg%3E";
+
+    function loadLocalProfile() {
+      try {
+        const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+        if (!profile) return;
+        nameInput.value = profile.name || "";
+        bioInput.value = profile.bio || "";
+        photoData = profile.photo || "";
+        avatarPreview.src = photoData || fallbackAvatar;
+      } catch (_) { avatarPreview.src = fallbackAvatar; }
+    }
+    loadLocalProfile();
+
+    avatarFile.addEventListener("change", () => {
+      const file = avatarFile.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        message.textContent = "画像ファイルを選択してください。";
+        avatarFile.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.addEventListener("load", () => {
+        const image = new Image();
+        image.onload = () => {
+          const edge = 256;
+          const scale = Math.min(1, edge / Math.max(image.width, image.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          photoData = canvas.toDataURL("image/jpeg", 0.78);
+          avatarPreview.src = photoData;
+          message.textContent = "画像を設定しました。保存するとプロフィールに反映されます。";
+        };
+        image.onerror = () => { message.textContent = "画像を読み込めませんでした。別の画像をお試しください。"; };
+        image.src = reader.result;
+      });
+      reader.readAsDataURL(file);
+    });
+
     try {
-      auth = getAuth(initializeApp(firebaseConfig));
-      onAuthStateChanged(auth, user => {
-        if (user) window.location.replace("index.html");
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      onAuthStateChanged(auth, async user => {
+        currentUser = user;
+        connectButton.hidden = Boolean(user);
+        if (!user) {
+          syncStatus.textContent = "プロフィールはこの端末に保存されます。Google連携するとクラウドにも同期されます。";
+          return;
+        }
+        syncStatus.textContent = `${user.displayName || user.email || "Googleアカウント"} で接続中。プロフィールを同期しています…`;
+        try {
+          const profileSnapshot = await getDoc(doc(db, "users", user.uid, "profile", "settings"));
+          const cloudProfile = profileSnapshot.exists() ? profileSnapshot.data() : {};
+          const localProfile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
+          nameInput.value = cloudProfile.name || localProfile.name || user.displayName || "";
+          bioInput.value = cloudProfile.bio || localProfile.bio || "";
+          photoData = cloudProfile.photo || localProfile.photo || user.photoURL || "";
+          avatarPreview.src = photoData || fallbackAvatar;
+          syncStatus.textContent = "Googleアカウントに接続中。保存するとプロフィールがクラウドに同期されます。";
+        } catch (error) {
+          console.error("プロフィールを読み込めませんでした。", error);
+          syncStatus.textContent = "クラウドプロフィールを読み込めませんでした。入力内容は端末に保存できます。";
+        }
       });
     } catch (error) {
       console.error("Firebaseの初期化に失敗しました。", error);
-      message.textContent = "Google連携を初期化できませんでした。設定を確認するか、連携せずに続けてください。";
-      button.disabled = true;
+      connectButton.disabled = true;
+      syncStatus.textContent = "Google連携を初期化できませんでした。プロフィールは端末に保存できます。";
     }
-    button.addEventListener("click", async () => {
+
+    connectButton.addEventListener("click", async () => {
       if (!auth) return;
-      button.disabled = true;
+      connectButton.disabled = true;
       message.textContent = "Googleアカウントに接続しています…";
       try {
         await signInWithPopup(auth, new GoogleAuthProvider());
+        message.textContent = "Google連携が完了しました。プロフィールを保存してください。";
       } catch (error) {
         console.error("Googleログインに失敗しました。", error);
-        message.textContent = "連携できませんでした。もう一度お試しいただくか、連携せずに続けてください。";
-        button.disabled = false;
+        message.textContent = "連携できませんでした。Firebase Authenticationの設定を確認して、もう一度お試しください。";
+      } finally {
+        connectButton.disabled = Boolean(currentUser);
       }
     });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const profile = { name: nameInput.value.trim(), bio: bioInput.value.trim(), photo: photoData, updatedAt: Date.now() };
+      if (!profile.name) {
+        message.textContent = "名前を入力してください。";
+        nameInput.focus();
+        return;
+      }
+      saveButton.disabled = true;
+      message.textContent = "プロフィールを保存しています…";
+      try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+        if (currentUser && db) {
+          await setDoc(doc(db, "users", currentUser.uid, "profile", "settings"), profile, { merge: true });
+          syncStatus.textContent = "プロフィールを端末とGoogleアカウントに保存しました。";
+        } else {
+          syncStatus.textContent = "プロフィールをこの端末に保存しました。Google連携するとクラウドにも同期できます。";
+        }
+        message.textContent = "保存しました。アプリを開きます。";
+        window.location.assign("index.html");
+      } catch (error) {
+        console.error("プロフィールの保存に失敗しました。", error);
+        message.textContent = currentUser ? "端末には保存できましたが、Googleへの同期に失敗しました。Firestoreの設定・ルールを確認してください。" : "保存できませんでした。ブラウザーの保存設定を確認してください。";
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    document.querySelector(".continue").addEventListener("click", event => {
+      const profile = { name: nameInput.value.trim(), bio: bioInput.value.trim(), photo: photoData, updatedAt: Date.now() };
+      if (profile.name) {
+        try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
+        catch (error) { console.warn("プロフィールを端末に保存できませんでした。", error); }
+      }
+    });
+    avatarPreview.src = avatarPreview.src || fallbackAvatar;
   </script>
 </body>
 </html>
