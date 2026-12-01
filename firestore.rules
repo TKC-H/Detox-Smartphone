@@ -6,11 +6,9 @@ service cloud.firestore {
     }
 
     function isFriend(a, b) {
-      return exists(/databases/$(database)/documents/friendships/$(a + '_' + b))
-        || exists(/databases/$(database)/documents/friendships/$(b + '_' + a));
+      return exists(/databases/$(database)/documents/users/$(a)/friends/$(b));
     }
 
-    // Searchable public profile directory. Keep private account data in users/{uid}.
     match /profiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
@@ -33,7 +31,20 @@ service cloud.firestore {
       allow create, update, delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Sender creates a request under the recipient; recipient alone can accept/reject.
+    // Each accepted relationship is mirrored at both users/{uid}/friends/{friendUid} paths.
+    match /users/{uid}/friends/{friendUid} {
+      allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
+      allow create: if signedIn()
+        && request.resource.data.uid == uid
+        && request.resource.data.friendUid == friendUid
+        && ((request.auth.uid == uid
+              && getAfter(/databases/$(database)/documents/friendRequests/$(uid)/requests/$(friendUid)).data.status == 'accepted')
+            || (request.auth.uid == friendUid
+              && getAfter(/databases/$(database)/documents/friendRequests/$(friendUid)/requests/$(uid)).data.status == 'accepted'));
+      allow update: if false;
+      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
+    }
+
     match /friendRequests/{recipientUid}/requests/{senderUid} {
       allow read: if signedIn() && (request.auth.uid == recipientUid || request.auth.uid == senderUid);
       allow create: if signedIn() && request.auth.uid == senderUid
@@ -45,21 +56,6 @@ service cloud.firestore {
         && request.resource.data.senderId == resource.data.senderId
         && request.resource.data.status in ['accepted', 'rejected'];
       allow delete: if signedIn() && (request.auth.uid == recipientUid || request.auth.uid == senderUid);
-    }
-
-    // Acceptance and friendship creation are committed in one transaction.
-    match /friendships/{friendshipId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.members;
-      allow create: if signedIn()
-        && request.resource.data.members is list
-        && request.resource.data.members.size() == 2
-        && request.auth.uid in request.resource.data.members
-        && (((request.resource.data.members[0] == request.auth.uid)
-              && getAfter(/databases/$(database)/documents/friendRequests/$(request.auth.uid)/requests/$(request.resource.data.members[1])).data.status == 'accepted')
-            || ((request.resource.data.members[1] == request.auth.uid)
-              && getAfter(/databases/$(database)/documents/friendRequests/$(request.auth.uid)/requests/$(request.resource.data.members[0])).data.status == 'accepted'));
-      allow update: if false;
-      allow delete: if signedIn() && request.auth.uid in resource.data.members;
     }
   }
 }
