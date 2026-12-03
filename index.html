@@ -10,7 +10,9 @@
 <p id="loadingStatus" role="status" aria-live="polite">アプリを読み込んでいます…</p>
 <script>
 (async () => {
-  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/main/index.html";
+  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html";
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   try {
     const response = await fetch(sourceUrl, { cache: "no-store", signal: controller.signal });
@@ -75,9 +77,7 @@
       })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
 
     const bodyEndPattern = /<\/body\s*>/i;
-    if (!bodyEndPattern.test(html)) {
-      throw new Error("アプリ本文の末尾が見つかりませんでした");
-    }
+    if (!bodyEndPattern.test(html)) throw new Error("アプリ本文の末尾が見つかりませんでした");
     html = html.replace(bodyEndPattern, enhancementScript + "</body>");
 
     document.open();
