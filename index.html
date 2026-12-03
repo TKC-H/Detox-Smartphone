@@ -13,31 +13,17 @@
   const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/main/index.html";
 
   try {
-    const timeout = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error("読み込みがタイムアウトしました")), 15000);
-    });
-
-    const response = await Promise.race([
-      fetch(sourceUrl, { cache: "no-store" }),
-      timeout
-    ]);
-
-    if (!response.ok) {
-      throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
-    }
+    const response = await fetch(sourceUrl, { cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
 
     let html = await response.text();
 
     const historyMarker = "function renderHistory(){";
-    if (!html.includes(historyMarker)) {
-      throw new Error("履歴の描画コードが見つかりませんでした");
-    }
+    if (!html.includes(historyMarker)) throw new Error("履歴の描画コードが見つかりませんでした");
     html = html.replace(historyMarker, `${historyMarker}history=history.filter(e=>Number.isFinite(e.elapsed)&&e.elapsed>=60000);`);
 
-    const firestoreInit = 'db=getFirestore(app)';
-    if (!html.includes(firestoreInit)) {
-      throw new Error("Firestore初期化コードが見つかりませんでした");
-    }
+    const firestoreInit = "db=getFirestore(app)";
+    if (!html.includes(firestoreInit)) throw new Error("Firestore初期化コードが見つかりませんでした");
     html = html.replace(firestoreInit, 'db=getFirestore(app,"detox-smartphone-date2")');
 
     const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
@@ -52,6 +38,7 @@
         .goal-card{margin-top:16px}.goal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}.goal-controls label{display:grid;gap:8px}
         .goal-controls input{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.goal-controls button{min-width:100px}
         #goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}.goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}
+        .calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{outline:2px solid #f59e0b}
       </style>`;
     html = html.replace("</head>", `${additions}</head>`);
 
@@ -62,9 +49,7 @@
       <p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
       <button id="installAppButton" type="button" hidden>アプリをインストール</button>
     </aside>`;
-
     const goalCard = `<div class="settings-card goal-card"><h3>一日のデトックス目標</h3><p>目標時間はこの端末に保存されます。Google連携時にクラウドへ同期されます。</p><div class="goal-controls"><label for="dailyGoalMinutes">目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric"></label><button id="saveDailyGoal" type="button">目標を保存</button></div><p id="goalStatus" role="status" aria-live="polite"></p></div>`;
-
     html = html.replace(settingsHeading, settingsHeading + guide + goalCard);
     html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
 
@@ -100,7 +85,19 @@
     document.close();
   } catch (error) {
     console.error("アプリの読み込みに失敗しました。", error);
-    document.body.textContent = `アプリを読み込めませんでした。通信状態を確認して、もう一度お試しください。 (${error.message})`;
+    const message = error.name === "AbortError"
+      ? "読み込みがタイムアウトしました。通信状態を確認して、再読み込みしてください。"
+      : `アプリを読み込めませんでした。通信状態を確認して、再読み込みしてください。 (${error.message})`;
+    document.body.innerHTML = "";
+    const paragraph = document.createElement("p");
+    paragraph.textContent = message;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "再読み込み";
+    retry.addEventListener("click", () => location.reload());
+    document.body.append(paragraph, retry);
+  } finally {
+    clearTimeout(timeoutId);
   }
 })();
 </script>
