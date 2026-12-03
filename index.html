@@ -25,14 +25,50 @@
       .calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{box-shadow:inset 0 0 0 2px #f59e0b!important}
     `;
     html = html.replace("</head>", '<link rel="manifest" href="manifest.webmanifest"><style>' + styles + "</style></head>");
-    const guide = `<aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading"><button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button><h3 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h3><p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p><p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p><button id="installAppButton" type="button" hidden>アプリをインストール</button></aside>`;
+
+    const guide = `<aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading">
+      <button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button>
+      <h3 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h3>
+      <p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p>
+      <p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+      <button id="installAppButton" type="button" hidden>アプリをインストール</button>
+    </aside>`;
     const goalCard = `<div class="settings-card goal-card"><h3>一日のデトックス目標</h3><p>目標時間はこの端末に保存されます。Google連携時にクラウドへ同期されます。</p><div class="goal-controls"><label for="dailyGoalMinutes">目標時間（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric"></label><button id="saveDailyGoal" type="button">保存</button></div><p id="goalStatus" role="status" aria-live="polite"></p></div>`;
-    html = html.replace('<h2 id="settingsHeading">設定</h2>', '<h2 id="settingsHeading">設定</h2>' + guide + goalCard);
-    html = html.replace('<h2 id="historyHeading">計測履歴</h2>', '<h2 id="historyHeading">計測履歴</h2><p class="goal-legend">目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
-    const scripts = `<script>(()=>{const guide=document.getElementById("installGuide"),button=document.getElementById("installAppButton"),help=document.getElementById("installHelp"),close=document.getElementById("dismissInstallGuide"),key="detox-smartphone-install-guide-dismissed-v1";let eventRef;const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;const hide=()=>guide.hidden=true;try{if(localStorage.getItem(key))hide()}catch(_){}if(installed())hide();if(/iphone|ipad|ipod/i.test(navigator.userAgent))help.textContent="追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";close.onclick=()=>{try{localStorage.setItem(key,"dismissed")}catch(_){}hide()};addEventListener("beforeinstallprompt",e=>{e.preventDefault();eventRef=e;button.hidden=false});button.onclick=async()=>{if(!eventRef)return;eventRef.prompt();const choice=await eventRef.userChoice;eventRef=null;button.hidden=true;if(choice.outcome==="accepted")hide()};addEventListener("appinstalled",hide);if("serviceWorker"in navigator)navigator.serviceWorker.register("./service-worker.js").catch(console.warn);if("caches"in window)caches.open("detox-smartphone-app-v1").then(cache=>cache.put("./app-shell.html",new Response(document.documentElement.outerHTML,{headers:{"Content-Type":"text/html; charset=utf-8"}}))).catch(()=>{})})();<\/script><script type="module" src="./daily-goal.js"></script>`;
-    html = html.replace("</body>", scripts + "</body>");
-    document.open(); document.write(html); document.close();
+    const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
+    const historyHeading = '<h2 id="historyHeading">計測履歴</h2>';
+    if (!html.includes(settingsHeading) || !html.includes(historyHeading)) throw new Error("設定画面または履歴画面が見つかりませんでした");
+    html = html.replace(settingsHeading, settingsHeading + guide + goalCard);
+    html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
+
+    // Avoid embedding a literal closing script tag inside this loader's script.
+    const endScript = "</scr" + "ipt>";
+    const installScript = `<script>
+      (() => {
+        const guide = document.getElementById("installGuide");
+        const button = document.getElementById("installAppButton");
+        const help = document.getElementById("installHelp");
+        const close = document.getElementById("dismissInstallGuide");
+        const dismissedKey = "detox-smartphone-install-guide-dismissed-v1";
+        let installEvent;
+        const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+        const hide = () => { guide.hidden = true; };
+        try { if (localStorage.getItem(dismissedKey)) hide(); } catch (_) {}
+        if (installed()) hide();
+        if (/iphone|ipad|ipod/i.test(navigator.userAgent)) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
+        close.addEventListener("click", () => { try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {} hide(); });
+        window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; button.hidden = false; });
+        button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); const choice = await installEvent.userChoice; installEvent = null; button.hidden = true; if (choice.outcome === "accepted") hide(); });
+        window.addEventListener("appinstalled", hide);
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
+        if ("caches" in window) caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html; charset=utf-8" } }))).catch(() => {});
+      })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
+    if (!html.includes("</body>")) throw new Error("アプリ本文の末尾が見つかりませんでした");
+    html = html.replace("</body>", installScript + "</body>");
+    document.open();
+    document.write(html);
+    document.close();
   } catch (error) {
+    console.error("アプリの読み込みに失敗しました。", error);
     document.body.textContent = `アプリを読み込めませんでした。通信状態を確認して、もう一度お試しください。 (${error.message})`;
   }
 })();
