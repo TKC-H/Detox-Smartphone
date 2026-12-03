@@ -13,30 +13,51 @@
     const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html";
     const response = await fetch(sourceUrl, { cache: "no-store" });
     if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
-
     let html = await response.text();
+
     const manifestLink = '<link rel="manifest" href="manifest.webmanifest">';
-    const installStyles = `
+    const addedStyles = `
       .install-guide{position:relative;margin:0 0 16px;padding:16px 48px 16px 16px;border:1px solid #38bdf8;border-radius:16px;background:rgba(8,47,73,.55);color:#e0f2fe;line-height:1.65}
       .install-guide h3{margin:0 0 6px;font-size:1.05rem;color:#f8fafc}
       .install-guide p{margin:6px 0}
       .install-guide button{margin-top:10px;padding:9px 14px;border:0;border-radius:10px;background:#38bdf8;color:#082f49;font:inherit;font-weight:700;cursor:pointer}
-      .install-guide button:focus-visible{outline:3px solid white;outline-offset:3px}
-      .install-guide .install-help{font-size:.9rem;color:#bae6fd}
-      .install-guide .dismiss-install-guide{position:absolute;top:8px;right:8px;width:36px;height:36px;margin:0;padding:0;border:1px solid #7dd3fc;border-radius:50%;background:transparent;color:#e0f2fe;font-size:1.35rem;line-height:1;cursor:pointer}
+      .install-guide .dismiss-install-guide{position:absolute;top:8px;right:8px;width:36px;height:36px;margin:0;padding:0;border:1px solid #7dd3fc;border-radius:50%;background:transparent;color:#e0f2fe;font-size:1.35rem;line-height:1}
+      .goal-card{margin-top:16px}
+      .goal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
+      .goal-controls label{display:grid;gap:8px}
+      .goal-controls input{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}
+      .goal-controls button{min-width:100px}
+      #goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}
+      .goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}
+      .calendar-day.goal-achieved{background:#166534;color:#f0fdf4}
+      .calendar-day.goal-missed{background:#7f1d1d;color:#fef2f2}
+      .calendar-day.goal-today-pending{box-shadow:inset 0 0 0 2px #f59e0b}
     `;
-    html = html.replace("</head>", `${manifestLink}<style>${installStyles}</style></head>`);
+    html = html.replace("</head>", manifestLink + "<style>" + addedStyles + "</style></head>");
 
     const installGuide = `<aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading">
       <button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button>
       <h3 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h3>
       <p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p>
-      <p class="install-help" id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+      <p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
       <button id="installAppButton" type="button" hidden>アプリをインストール</button>
     </aside>`;
+    const goalCard = `<div class="settings-card goal-card" aria-labelledby="dailyGoalHeading">
+      <h3 id="dailyGoalHeading">一日のデトックス目標</h3>
+      <p>目標時間はこの端末に保存されます。Google連携すると、次回の同期時にクラウドへ保存されます。</p>
+      <div class="goal-controls">
+        <label for="dailyGoalMinutes">目標時間（分）
+          <input id="dailyGoalMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" aria-describedby="goalStatus">
+        </label>
+        <button id="saveDailyGoal" type="button">保存</button>
+      </div>
+      <p id="goalStatus" role="status" aria-live="polite"></p>
+    </div>`;
     const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
-    if (!html.includes(settingsHeading)) throw new Error("設定画面が見つかりませんでした");
-    html = html.replace(settingsHeading, `${settingsHeading}${installGuide}`);
+    const historyHeading = '<h2 id="historyHeading">計測履歴</h2>';
+    if (!html.includes(settingsHeading) || !html.includes(historyHeading)) throw new Error("設定画面または履歴画面が見つかりませんでした");
+    html = html.replace(settingsHeading, settingsHeading + installGuide + goalCard);
+    html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
 
     const installScript = `<script>
       (() => {
@@ -49,44 +70,114 @@
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
         const isInstalled = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
         const hideGuide = () => { guide.hidden = true; };
-        const markInstalled = () => {
-          try { localStorage.setItem(dismissedKey, "installed"); } catch (_) {}
-          hideGuide();
-        };
-        try {
-          if (localStorage.getItem(dismissedKey)) hideGuide();
-        } catch (_) {}
+        const markInstalled = () => { try { localStorage.setItem(dismissedKey, "installed"); } catch (_) {} hideGuide(); };
+        try { if (localStorage.getItem(dismissedKey)) hideGuide(); } catch (_) {}
         if (isInstalled()) markInstalled();
         if (isIOS) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
-        dismissButton.addEventListener("click", () => {
-          try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {}
-          hideGuide();
-        });
-        window.addEventListener("beforeinstallprompt", event => {
-          event.preventDefault();
-          installEvent = event;
-          button.hidden = false;
-        });
-        button.addEventListener("click", async () => {
-          if (!installEvent) return;
-          installEvent.prompt();
-          const choice = await installEvent.userChoice;
-          installEvent = null;
-          button.hidden = true;
-          if (choice.outcome === "accepted") markInstalled();
-        });
+        dismissButton.addEventListener("click", () => { try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {} hideGuide(); });
+        window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; button.hidden = false; });
+        button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); const choice = await installEvent.userChoice; installEvent = null; button.hidden = true; if (choice.outcome === "accepted") markInstalled(); });
         window.addEventListener("appinstalled", markInstalled);
         document.addEventListener("visibilitychange", () => { if (isInstalled()) markInstalled(); });
-        if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
-        }
-        if ("caches" in window) {
-          caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html; charset=utf-8" } }))).catch(() => {});
-        }
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
+        if ("caches" in window) caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html; charset=utf-8" } }))).catch(() => {});
       })();
     <\/script>`;
-    html = html.replace("</body>", `${installScript}</body>`);
-
+    const goalScript = `<script type="module">
+      import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+      import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+      import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+      (() => {
+        const GOAL_KEY = "detox-smartphone-daily-goal-minutes-v1";
+        const PENDING_KEY = "detox-smartphone-daily-goal-pending-v1";
+        const HISTORY_KEY = "detox-phone-off-history-v1";
+        const input = document.getElementById("dailyGoalMinutes");
+        const saveButton = document.getElementById("saveDailyGoal");
+        const status = document.getElementById("goalStatus");
+        let user = null;
+        let firestore = null;
+        let paintQueued = false;
+        const readGoal = () => { const value = Number(localStorage.getItem(GOAL_KEY)); return Number.isInteger(value) && value >= 1 && value <= 1440 ? value : 120; };
+        const setGoalStatus = text => { status.textContent = text; };
+        const setLocalGoal = value => { localStorage.setItem(GOAL_KEY, String(value)); input.value = String(value); };
+        input.value = String(readGoal());
+        setGoalStatus("現在の目標は一日 " + readGoal() + " 分です。この端末に保存されています。");
+        async function syncGoal() {
+          if (!user || !firestore) return;
+          const ref = doc(firestore, "users", user.uid, "profile", "settings");
+          if (localStorage.getItem(PENDING_KEY) === "1") {
+            await setDoc(ref, { dailyDetoxGoalMinutes: readGoal(), dailyDetoxGoalUpdatedAt: Date.now() }, { merge: true });
+            localStorage.removeItem(PENDING_KEY);
+            setGoalStatus("目標を端末とGoogleアカウントに保存しました。");
+            return;
+          }
+          const snapshot = await getDoc(ref);
+          const cloudGoal = snapshot.exists() ? Number(snapshot.data().dailyDetoxGoalMinutes) : NaN;
+          if (Number.isInteger(cloudGoal) && cloudGoal >= 1 && cloudGoal <= 1440) {
+            setLocalGoal(cloudGoal);
+            setGoalStatus("Googleアカウントから目標を同期しました（一日 " + cloudGoal + " 分）。");
+          } else {
+            await setDoc(ref, { dailyDetoxGoalMinutes: readGoal(), dailyDetoxGoalUpdatedAt: Date.now() }, { merge: true });
+            setGoalStatus("現在の目標をGoogleアカウントに保存しました。");
+          }
+        }
+        saveButton.addEventListener("click", async () => {
+          const value = Number(input.value);
+          if (!Number.isInteger(value) || value < 1 || value > 1440) { setGoalStatus("目標時間は1〜1440分で入力してください。"); input.focus(); return; }
+          try {
+            setLocalGoal(value);
+            localStorage.setItem(PENDING_KEY, "1");
+            setGoalStatus("目標をこの端末に保存しました。Google連携時に同期されます。");
+            if (user && firestore) await syncGoal();
+            scheduleCalendarPaint();
+          } catch (error) { console.warn("目標を保存できませんでした。", error); setGoalStatus("保存できませんでした。端末の保存設定を確認してください。"); }
+        });
+        try {
+          const config = { apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs", authDomain: "detox-smartphone.firebaseapp.com", projectId: "detox-smartphone", storageBucket: "detox-smartphone.firebasestorage.app", messagingSenderId: "816989733182", appId: "1:816989733182:web:b47e944a64abb08d10ec6f", measurementId: "G-N9RDMRT29H" };
+          const app = getApps().length ? getApps()[0] : initializeApp(config);
+          const auth = getAuth(app);
+          firestore = getFirestore(app);
+          onAuthStateChanged(auth, nextUser => {
+            user = nextUser;
+            if (!user) { setGoalStatus("現在の目標は一日 " + readGoal() + " 分です。この端末に保存されています。Google連携時に同期されます。"); return; }
+            syncGoal().catch(error => { console.warn("デトックス目標を同期できませんでした。", error); setGoalStatus("目標は端末に保存されています。Google同期は次回再試行します。"); });
+          });
+        } catch (error) { console.warn("目標のクラウド同期を初期化できませんでした。", error); }
+        function localDateKey(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }
+        function scheduleCalendarPaint() { if (paintQueued) return; paintQueued = true; requestAnimationFrame(() => { paintQueued = false; paintCalendar(); }); }
+        function paintCalendar() {
+          const grid = document.getElementById("calendarGrid");
+          if (!grid) return;
+          let entries = [];
+          try { const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); if (Array.isArray(parsed)) entries = parsed; } catch (_) {}
+          const totals = new Map();
+          for (const entry of entries) {
+            if (!Number.isFinite(entry.finishedAt) || !Number.isFinite(entry.elapsed)) continue;
+            const key = localDateKey(new Date(entry.finishedAt));
+            totals.set(key, (totals.get(key) || 0) + Math.max(0, entry.elapsed));
+          }
+          const goalMs = readGoal() * 60 * 1000;
+          const today = localDateKey(new Date());
+          for (const cell of grid.querySelectorAll(".calendar-day:not(.empty)")) {
+            const match = cell.getAttribute("aria-label")?.match(/(\\d{4})年(\\d{1,2})月(\\d{1,2})日/);
+            if (!match) continue;
+            const key = match[1] + "-" + String(Number(match[2])).padStart(2, "0") + "-" + String(Number(match[3])).padStart(2, "0");
+            cell.classList.remove("goal-achieved", "goal-missed", "goal-today-pending");
+            const achieved = (totals.get(key) || 0) >= goalMs;
+            if (achieved) cell.classList.add("goal-achieved");
+            else if (key < today) cell.classList.add("goal-missed");
+            else if (key === today) cell.classList.add("goal-today-pending");
+            cell.title = (cell.title ? cell.title + " — " : "") + "デトックス " + Math.floor((totals.get(key) || 0) / 60000) + " / " + readGoal() + " 分";
+          }
+        }
+        const grid = document.getElementById("calendarGrid");
+        if (grid) new MutationObserver(scheduleCalendarPaint).observe(grid, { childList: true });
+        document.getElementById("historyTab")?.addEventListener("click", scheduleCalendarPaint);
+        window.addEventListener("storage", event => { if (event.key === HISTORY_KEY || event.key === GOAL_KEY) scheduleCalendarPaint(); });
+        scheduleCalendarPaint();
+      })();
+    <\/script>`;
+    html = html.replace("</body>", installScript + goalScript + "</body>");
     document.open();
     document.write(html);
     document.close();
