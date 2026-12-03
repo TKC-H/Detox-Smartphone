@@ -15,16 +15,20 @@
     if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
     let html = await response.text();
 
-    // Keep the completion message transient: show it only on the visibility
-    // transition back to the app after a running session, never after reload.
+    // Keep the completion message and elapsed result transient. They are shown
+    // only when returning to the app after a running session, not on reload.
     const timerPatches = [
       ["let session=readSession(),history=", "let completionMessageVisible=false,session=readSession(),history="],
       [
-        'setStatus("タイマー停止。おつかれさまでした！","done")',
-        'setStatus(completionMessageVisible?"タイマー停止。おつかれさまでした！":"準備ができたらタイマーを開始してください。",completionMessageVisible?"done":"")'
+        'if(document.visibilityState==="visible"){finishSession();renderTimer();return}',
+        'if(document.visibilityState==="visible"){finishSession();completionMessageVisible=true;renderTimer();return}'
       ],
       [
-        'else if(session.state==="running"&&document.visibilityState==="visible")finishSession();renderTimer()});',
+        'timeDisplay.textContent=formatDuration(session.elapsed);setStatus("タイマー停止。おつかれさまでした！","done")',
+        'timeDisplay.textContent=completionMessageVisible?formatDuration(session.elapsed):"00:00:00";setStatus(completionMessageVisible?"タイマー停止。おつかれさまでした！":"準備ができたらタイマーを開始してください。",completionMessageVisible?"done":"")'
+      ],
+      [
+        'else if(session.state==="running"&&document.visibilityState==="visible"){finishSession();completionMessageVisible=true}renderTimer()});',
         'else if(session.state==="running"&&document.visibilityState==="visible"){finishSession();completionMessageVisible=true}renderTimer()});'
       ]
     ];
