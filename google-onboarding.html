@@ -134,7 +134,7 @@
     try {
       const app = initializeApp(firebaseConfig);
       auth = getAuth(app);
-      db = getFirestore(app);
+      db = getFirestore(app, "detox-smartphone-date2");
       onAuthStateChanged(auth, async user => {
         currentUser = user;
         connectButton.hidden = Boolean(user);
