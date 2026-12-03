@@ -15,8 +15,7 @@
     if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
     let html = await response.text();
 
-    // Mark sessions completed during startup as a real return from sleep,
-    // so the elapsed result is displayed instead of the transient zero state.
+    // App startup must finish a running session with the real wall-clock elapsed time.
     const timerPatches = [
       ["let session=readSession(),history=", "let completionMessageVisible=false,session=readSession(),history="],
       [
@@ -28,8 +27,8 @@
         'timeDisplay.textContent=completionMessageVisible?formatDuration(session.elapsed):"00:00:00";setStatus(completionMessageVisible?"タイマー停止。おつかれさまでした！":"準備ができたらタイマーを開始してください。",completionMessageVisible?"done":"")'
       ],
       [
-        'if(session&&session.state==="running"&&document.visibilityState==="visible")finishSession();else if(session&&session.state==="countdown"&&Date.now()>=session.deadlineAt){session.state="missed";saveSession()}renderTimer();',
-        'if(session&&session.state==="running"&&document.visibilityState==="visible"){finishSession();completionMessageVisible=true}else if(session&&session.state==="countdown"&&Date.now()>=session.deadlineAt){session.state="missed";saveSession()}renderTimer();'
+        'renderHistory();if(session&&session.state===\"countdown\"&&!session.deadlineAt&&session.startAt){session.deadlineAt=session.startAt;session.powerOffDetected=false;saveSession()}if(session&&session.state===\"running\"&&document.visibilityState===\"visible\")finishSession();else if(session&&session.state===\"countdown\"&&Date.now()>=session.deadlineAt){session.state=\"missed\";saveSession()}renderTimer();',
+        'renderHistory();if(session&&session.state===\"countdown\"&&!session.deadlineAt&&session.startAt){session.deadlineAt=session.startAt;session.powerOffDetected=false;saveSession()}if(session&&session.state===\"running\"&&document.visibilityState===\"visible\"){completionMessageVisible=true;finishSession()}else if(session&&session.state===\"countdown\"&&Date.now()>=session.deadlineAt){session.state=\"missed\";saveSession()}renderTimer();'
       ]
     ];
     for (const [before, after] of timerPatches) {
@@ -82,7 +81,6 @@
         button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; button.hidden = true; });
         window.addEventListener("appinstalled", hide);
         if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
-        if ("caches" in window) caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html" } }))).catch(() => {});
       })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
     if (!html.includes("</body>")) throw new Error("アプリ本文の末尾が見つかりませんでした");
     html = html.replace("</body>", installScript + "</body>");
