@@ -3,9 +3,11 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 (() => {
+  const FIRESTORE_DATABASE_ID = "detox-smartphone-date2";
   const GOAL_KEY = "detox-smartphone-daily-goal-minutes-v1";
   const PENDING_KEY = "detox-smartphone-daily-goal-pending-v1";
   const HISTORY_KEY = "detox-phone-off-history-v1";
+  const MIN_HISTORY_ELAPSED_MS = 60_000;
   const input = document.getElementById("dailyGoalMinutes");
   const saveButton = document.getElementById("saveDailyGoal");
   const status = document.getElementById("goalStatus");
@@ -44,7 +46,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     const cloudGoal = snapshot.exists() ? Number(snapshot.data().dailyDetoxGoalMinutes) : NaN;
     if (Number.isInteger(cloudGoal) && cloudGoal >= 1 && cloudGoal <= 1440) {
       setLocalGoal(cloudGoal);
-      statusText(`Googleアカウントから目標��同期しました（一日 ${cloudGoal} 分）。`);
+      statusText(`Googleアカウントから目標を同期しました（一日 ${cloudGoal} 分）。`);
     } else {
       await setDoc(ref, { dailyDetoxGoalMinutes: readGoal(), dailyDetoxGoalUpdatedAt: Date.now() }, { merge: true });
       statusText("現在の目標をGoogleアカウントに保存しました。");
@@ -67,7 +69,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
       scheduleCalendarPaint();
     } catch (error) {
       console.warn("デトックス目標を保存できませんでした。", error);
-      statusText("保存できませんでした。端末の保存設定を確認してください。");
+      statusText("保存できませんでした。通信状態とFirestoreルールを確認してください。");
     }
   });
 
@@ -83,7 +85,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     };
     const app = getApps().length ? getApps()[0] : initializeApp(config);
     const auth = getAuth(app);
-    firestore = getFirestore(app);
+    firestore = getFirestore(app, FIRESTORE_DATABASE_ID);
     onAuthStateChanged(auth, nextUser => {
       user = nextUser;
       if (!user) {
@@ -119,9 +121,10 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
 
     const totals = new Map();
     for (const entry of entries) {
-      if (!Number.isFinite(entry.finishedAt) || !Number.isFinite(entry.elapsed)) continue;
+      // Match the history list: only sessions lasting at least one minute count toward goals.
+      if (!Number.isFinite(entry.finishedAt) || !Number.isFinite(entry.elapsed) || entry.elapsed < MIN_HISTORY_ELAPSED_MS) continue;
       const key = localDateKey(new Date(entry.finishedAt));
-      totals.set(key, (totals.get(key) || 0) + Math.max(0, entry.elapsed));
+      totals.set(key, (totals.get(key) || 0) + entry.elapsed);
     }
 
     const goalMs = readGoal() * 60_000;
