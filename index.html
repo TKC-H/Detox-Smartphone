@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
   <title>デトックスマホ</title>
 </head>
 <body>
@@ -15,26 +16,15 @@
     if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
     let html = await response.text();
 
-    // App startup must finish a running session with the real wall-clock elapsed time.
-    const timerPatches = [
-      ["let session=readSession(),history=", "let completionMessageVisible=false,session=readSession(),history="],
-      [
-        'if(document.visibilityState==="visible"){finishSession();renderTimer();return}',
-        'if(document.visibilityState==="visible"){finishSession();completionMessageVisible=true;renderTimer();return}'
-      ],
-      [
-        'timeDisplay.textContent=formatDuration(session.elapsed);setStatus("タイマー停止。おつかれさまでした！","done")',
-        'timeDisplay.textContent=completionMessageVisible?formatDuration(session.elapsed):"00:00:00";setStatus(completionMessageVisible?"タイマー停止。おつかれさまでした！":"準備ができたらタイマーを開始してください。",completionMessageVisible?"done":"")'
-      ],
-      [
-        'renderHistory();if(session&&session.state===\"countdown\"&&!session.deadlineAt&&session.startAt){session.deadlineAt=session.startAt;session.powerOffDetected=false;saveSession()}if(session&&session.state===\"running\"&&document.visibilityState===\"visible\")finishSession();else if(session&&session.state===\"countdown\"&&Date.now()>=session.deadlineAt){session.state=\"missed\";saveSession()}renderTimer();',
-        'renderHistory();if(session&&session.state===\"countdown\"&&!session.deadlineAt&&session.startAt){session.deadlineAt=session.startAt;session.powerOffDetected=false;saveSession()}if(session&&session.state===\"running\"&&document.visibilityState===\"visible\"){completionMessageVisible=true;finishSession()}else if(session&&session.state===\"countdown\"&&Date.now()>=session.deadlineAt){session.state=\"missed\";saveSession()}renderTimer();'
-      ]
-    ];
-    for (const [before, after] of timerPatches) {
-      if (!html.includes(before)) throw new Error(`タイマー表示の更新箇所が見つかりませんでした: ${before.slice(0, 60)}`);
-      html = html.replace(before, after);
-    }
+    // Keep the app's local and cloud history data intact, but only render sessions
+    // that meet the same one-minute minimum used by the daily goal calculation.
+    const historyMarker = "function renderHistory(){";
+    if (!html.includes(historyMarker)) throw new Error("履歴の描画コードが見つかりませんでした");
+    html = html.replace(historyMarker, `${historyMarker}history=history.filter(e=>Number.isFinite(e.elapsed)&&e.elapsed>=60000);`);
+
+    const firestoreInit = 'db=getFirestore(app)';
+    if (!html.includes(firestoreInit)) throw new Error("Firestore初期化コードが見つかりませんでした");
+    html = html.replace(firestoreInit, 'db=getFirestore(app,"detox-smartphone-date2")');
 
     const styles = `
       .install-guide{position:relative;margin:0 0 16px;padding:16px 48px 16px 16px;border:1px solid #38bdf8;border-radius:16px;background:rgba(8,47,73,.55);color:#e0f2fe;line-height:1.65}
@@ -55,15 +45,15 @@
       <p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
       <button id="installAppButton" type="button" hidden>アプリをインストール</button>
     </aside>`;
-    const goalCard = `<div class="settings-card goal-card"><h3>一日のデトックス目標</h3><p>目標時間はこの端末に保存されます。Google連携時にクラウドへ同期されます。</p><div class="goal-controls"><label for="dailyGoalMinutes">目標時間（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric"></label><button id="saveDailyGoal" type="button">保存</button></div><p id="goalStatus" role="status" aria-live="polite"></p></div>`;
+    const goalCard = `<div class="settings-card goal-card"><h3>一日のデトックス目標</h3><p>目標時間はこの端末に保存されます。Google連携時にクラウドへ同期されます。</p><div class="goal-controls"><label for="dailyGoalMinutes">目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric"></label><button id="saveDailyGoal" type="button">目標を保存</button></div><p id="goalStatus" role="status" aria-live="polite"></p></div>`;
     const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
     const historyHeading = '<h2 id="historyHeading">計測履歴</h2>';
     if (!html.includes(settingsHeading) || !html.includes(historyHeading)) throw new Error("設定画面または履歴画面が見つかりませんでした");
     html = html.replace(settingsHeading, settingsHeading + guide + goalCard);
-    html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
+    html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
 
     const endScript = "</scr" + "ipt>";
-    const installScript = `<script>
+    const enhancementScript = `<script>
       (() => {
         const guide = document.getElementById("installGuide");
         const button = document.getElementById("installAppButton");
@@ -83,7 +73,7 @@
         if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
       })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
     if (!html.includes("</body>")) throw new Error("アプリ本文の末尾が見つかりませんでした");
-    html = html.replace("</body>", installScript + "</body>");
+    html = html.replace("</body>", enhancementScript + "</body>");
     document.open();
     document.write(html);
     document.close();
