@@ -3,6 +3,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 (() => {
+  const FIRESTORE_DATABASE_ID = "detox-smartphone-date2";
   const GOAL_KEY = "detox-smartphone-daily-goal-minutes-v1";
   const PENDING_KEY = "detox-smartphone-daily-goal-pending-v1";
   const HISTORY_KEY = "detox-phone-off-history-v1";
@@ -44,7 +45,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     const cloudGoal = snapshot.exists() ? Number(snapshot.data().dailyDetoxGoalMinutes) : NaN;
     if (Number.isInteger(cloudGoal) && cloudGoal >= 1 && cloudGoal <= 1440) {
       setLocalGoal(cloudGoal);
-      statusText(`Googleアカウントから目標��同期しました（一日 ${cloudGoal} 分）。`);
+      statusText(`Googleアカウントから目標を同期しました（一日 ${cloudGoal} 分）。`);
     } else {
       await setDoc(ref, { dailyDetoxGoalMinutes: readGoal(), dailyDetoxGoalUpdatedAt: Date.now() }, { merge: true });
       statusText("現在の目標をGoogleアカウントに保存しました。");
@@ -67,7 +68,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
       scheduleCalendarPaint();
     } catch (error) {
       console.warn("デトックス目標を保存できませんでした。", error);
-      statusText("保存できませんでした。端末の保存設定を確認してください。");
+      statusText("保存できませんでした。通信状態とFirestoreルールを確認してください。");
     }
   });
 
@@ -83,7 +84,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     };
     const app = getApps().length ? getApps()[0] : initializeApp(config);
     const auth = getAuth(app);
-    firestore = getFirestore(app);
+    firestore = getFirestore(app, FIRESTORE_DATABASE_ID);
     onAuthStateChanged(auth, nextUser => {
       user = nextUser;
       if (!user) {
@@ -127,8 +128,6 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     const goalMs = readGoal() * 60_000;
     const today = localDateKey(new Date());
     for (const cell of grid.querySelectorAll(".calendar-day:not(.empty)")) {
-      // The app's aria-label starts with a Japanese date; the flexible separators
-      // also support browser locale variants such as 2026/12/3.
       const label = cell.getAttribute("aria-label") || "";
       const match = label.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
       if (!match) continue;
