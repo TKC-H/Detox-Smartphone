@@ -10,9 +10,7 @@
 <p id="loadingStatus" role="status" aria-live="polite">アプリを読み込んでいます…</p>
 <script>
 (async () => {
-  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html";
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/main/index.html";
 
   try {
     const response = await fetch(sourceUrl, { cache: "no-store", signal: controller.signal });
@@ -65,19 +63,22 @@
         const dismissedKey = "detox-smartphone-install-guide-dismissed-v1";
         let installEvent;
         const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-        const hide = () => { guide.hidden = true; };
+        const hide = () => { if (guide) guide.hidden = true; };
         try { if (localStorage.getItem(dismissedKey)) hide(); } catch (_) {}
         if (installed()) hide();
-        if (/iphone|ipad|ipod/i.test(navigator.userAgent)) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
-        close.addEventListener("click", () => { try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {} hide(); });
-        window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; button.hidden = false; });
-        button.addEventListener("click", async () => { if (!installEvent) return; await installEvent.prompt(); await installEvent.userChoice; installEvent = null; button.hidden = true; });
+        if (/iphone|ipad|ipod/i.test(navigator.userAgent) && help) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
+        if (close) close.addEventListener("click", () => { try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {} hide(); });
+        window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; if (button) button.hidden = false; });
+        if (button) button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; button.hidden = true; });
         window.addEventListener("appinstalled", hide);
         if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
       })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
 
-    if (!html.includes("</body>")) throw new Error("アプリ本文の末尾が見つかりませんでした");
-    html = html.replace("</body>", enhancementScript + "</body>");
+    const bodyEndPattern = /<\/body\s*>/i;
+    if (!bodyEndPattern.test(html)) {
+      throw new Error("アプリ本文の末尾が見つかりませんでした");
+    }
+    html = html.replace(bodyEndPattern, enhancementScript + "</body>");
 
     document.open();
     document.write(html);
