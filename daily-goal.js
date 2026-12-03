@@ -130,8 +130,6 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     const goalMs = readGoal() * 60_000;
     const today = localDateKey(new Date());
     for (const cell of grid.querySelectorAll(".calendar-day:not(.empty)")) {
-      // The app's aria-label starts with a Japanese date; the flexible separators
-      // also support browser locale variants such as 2026/12/3.
       const label = cell.getAttribute("aria-label") || "";
       const match = label.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
       if (!match) continue;
