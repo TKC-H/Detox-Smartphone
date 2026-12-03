@@ -59,7 +59,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
@@ -134,7 +134,10 @@
     try {
       const app = initializeApp(firebaseConfig);
       auth = getAuth(app);
-      db = getFirestore(app, "detox-smartphone-date2");
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache(),
+        experimentalForceLongPolling: true
+      }, "detox-smartphone-date2");
       onAuthStateChanged(auth, async user => {
         currentUser = user;
         connectButton.hidden = Boolean(user);
