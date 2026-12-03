@@ -3,32 +3,77 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>デトックスマホ（同期診断中）</title>
+  <title>デトックスマホ</title>
 </head>
 <body>
-<p>同期エラーの診断情報を読み込んでいます…</p>
+<p>アプリを読み込んでいます…</p>
 <script>
 (async () => {
   try {
     const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html";
     const response = await fetch(sourceUrl, { cache: "no-store" });
-    if (!response.ok) throw new Error(`診断元の読み込みに失敗しました (${response.status})`);
+    if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
 
     let html = await response.text();
-    const oldText = 'accountStatus.textContent="クラウド同期に失敗しました。Firestoreルールと接続を確認してください。";';
-    const newText = 'const syncErrorCode=e&&e.code?e.code:(e&&e.name?e.name:"不明");const syncErrorMessage=e&&e.message?e.message:"詳細不明";accountStatus.textContent=`クラウド同期に失敗しました。エラーコード: ${syncErrorCode} / ${syncErrorMessage}`;';
+    const manifestLink = '<link rel="manifest" href="manifest.webmanifest">';
+    const installStyles = `
+      .install-guide{margin:0 0 16px;padding:16px;border:1px solid #38bdf8;border-radius:16px;background:rgba(8,47,73,.55);color:#e0f2fe;line-height:1.65}
+      .install-guide h2{margin:0 0 6px;font-size:1.05rem;color:#f8fafc}
+      .install-guide p{margin:6px 0}
+      .install-guide ol{margin:8px 0 0;padding-left:1.5rem}
+      .install-guide button{margin-top:10px;padding:9px 14px;border:0;border-radius:10px;background:#38bdf8;color:#082f49;font:inherit;font-weight:700;cursor:pointer}
+      .install-guide button:focus-visible{outline:3px solid white;outline-offset:3px}
+      .install-guide .install-help{font-size:.9rem;color:#bae6fd}
+    `;
+    html = html.replace("</head>", `${manifestLink}<style>${installStyles}</style></head>`);
 
-    if (!html.includes(oldText)) {
-      document.body.textContent = "診断用の置換対象が見つかりませんでした。元の画面に戻して再確認してください。";
-      return;
-    }
+    const installGuide = `<aside class="install-guide" aria-labelledby="installGuideHeading">
+      <h2 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h2>
+      <p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p>
+      <p class="install-help" id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+      <button id="installAppButton" type="button" hidden>アプリをインストール</button>
+    </aside>`;
+    if (!html.includes('<section id="settingsScreen"')) throw new Error("設定画面が見つかりませんでした");
+    html = html.replace('<section id="settingsScreen"', `${installGuide}<section id="settingsScreen"`);
 
-    html = html.replace(oldText, newText);
+    const installScript = `<script>
+      (() => {
+        const button = document.getElementById("installAppButton");
+        const help = document.getElementById("installHelp");
+        let installEvent;
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (isIOS) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
+        window.addEventListener("beforeinstallprompt", event => {
+          event.preventDefault();
+          installEvent = event;
+          button.hidden = false;
+        });
+        button.addEventListener("click", async () => {
+          if (!installEvent) return;
+          installEvent.prompt();
+          await installEvent.userChoice;
+          installEvent = null;
+          button.hidden = true;
+        });
+        window.addEventListener("appinstalled", () => {
+          button.hidden = true;
+          help.textContent = "ホーム画面への追加が完了しました。アイコンからアプリを開けます。";
+        });
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
+        }
+        if ("caches" in window) {
+          caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html; charset=utf-8" } }))).catch(() => {});
+        }
+      })();
+    <\/script>`;
+    html = html.replace("</body>", `${installScript}</body>`);
+
     document.open();
     document.write(html);
     document.close();
   } catch (error) {
-    document.body.textContent = `診断画面の読み込みに失敗しました: ${error.message}`;
+    document.body.textContent = `アプリを読み込めませんでした。通信状態を確認して、もう一度お試しください。 (${error.message})`;
   }
 })();
 </script>
