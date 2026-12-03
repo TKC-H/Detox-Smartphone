@@ -15,6 +15,12 @@
     const response = await fetch(sourceUrl, { cache: "no-store" });
     if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
 
+    // Keep the app's local and cloud history data intact, but only render sessions
+    // that meet the same one-minute minimum used by the daily goal calculation.
+    const historyMarker = "function renderHistory(){";
+    if (!html.includes(historyMarker)) throw new Error("履歴の描画コードが見つかりませんでした");
+    html = html.replace(historyMarker, `${historyMarker}history=history.filter(e=>Number.isFinite(e.elapsed)&&e.elapsed>=60000);`);
+
     let html = await response.text();
     const firestoreInit = 'db=getFirestore(app)';
     if (!html.includes(firestoreInit)) throw new Error("Firestore初期化コードが見つかりませんでした");
@@ -30,6 +36,40 @@
       </style>`;
     html = html.replace("</head>", `${additions}</head>`);
 
+    const guide = `<aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading">
+      <button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button>
+      <h3 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h3>
+      <p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p>
+      <p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+      <button id="installAppButton" type="button" hidden>アプリをインストール</button>
+    </aside>`;
+    const goalCard = `<div class="settings-card goal-card"><h3>一日のデトックス目標</h3><p>目標時間はこの端末に保存されます。Google連携時にクラウドへ同期されます。</p><div class="goal-controls"><label for="dailyGoalMinutes">目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric"></label><button id="saveDailyGoal" type="button">目標を保存</button></div><p id="goalStatus" role="status" aria-live="polite"></p></div>`;
+    const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
+    const historyHeading = '<h2 id="historyHeading">計測履歴</h2>';
+    if (!html.includes(settingsHeading) || !html.includes(historyHeading)) throw new Error("設定画面または履歴画面が見つかりませんでした");
+    html = html.replace(settingsHeading, settingsHeading + guide + goalCard);
+    html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。目標達成日は緑、未達成日は赤、今日の未達成はオレンジ枠で表示します。</p>');
+
+    const endScript = "</scr" + "ipt>";
+    const enhancementScript = `<script>
+      (() => {
+        const guide = document.getElementById("installGuide");
+        const button = document.getElementById("installAppButton");
+        const help = document.getElementById("installHelp");
+        const close = document.getElementById("dismissInstallGuide");
+        const dismissedKey = "detox-smartphone-install-guide-dismissed-v1";
+        let installEvent;
+        const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+        const hide = () => { guide.hidden = true; };
+        try { if (localStorage.getItem(dismissedKey)) hide(); } catch (_) {}
+        if (installed()) hide();
+        if (/iphone|ipad|ipod/i.test(navigator.userAgent)) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
+        close.addEventListener("click", () => { try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {} hide(); });
+        window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; button.hidden = false; });
+        button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; button.hidden = true; });
+        window.addEventListener("appinstalled", hide);
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
+      })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
     const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
     const historyHeading = '<h2 id="historyHeading">計測履歴</h2>';
     if (!html.includes(settingsHeading) || !html.includes(historyHeading)) throw new Error("設定画面または履歴画面が見つかりませんでした");

@@ -7,6 +7,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
   const GOAL_KEY = "detox-smartphone-daily-goal-minutes-v1";
   const PENDING_KEY = "detox-smartphone-daily-goal-pending-v1";
   const HISTORY_KEY = "detox-phone-off-history-v1";
+  const MIN_HISTORY_ELAPSED_MS = 60_000;
   const input = document.getElementById("dailyGoalMinutes");
   const saveButton = document.getElementById("saveDailyGoal");
   const status = document.getElementById("goalStatus");
@@ -120,9 +121,10 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
 
     const totals = new Map();
     for (const entry of entries) {
-      if (!Number.isFinite(entry.finishedAt) || !Number.isFinite(entry.elapsed)) continue;
+      // Match the history list: only sessions lasting at least one minute count toward goals.
+      if (!Number.isFinite(entry.finishedAt) || !Number.isFinite(entry.elapsed) || entry.elapsed < MIN_HISTORY_ELAPSED_MS) continue;
       const key = localDateKey(new Date(entry.finishedAt));
-      totals.set(key, (totals.get(key) || 0) + Math.max(0, entry.elapsed));
+      totals.set(key, (totals.get(key) || 0) + entry.elapsed);
     }
 
     const goalMs = readGoal() * 60_000;
