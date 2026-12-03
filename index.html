@@ -15,8 +15,8 @@
     if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
     let html = await response.text();
 
-    // Keep the completion message and elapsed result transient. They are shown
-    // only when returning to the app after a running session, not on reload.
+    // Mark sessions completed during startup as a real return from sleep,
+    // so the elapsed result is displayed instead of the transient zero state.
     const timerPatches = [
       ["let session=readSession(),history=", "let completionMessageVisible=false,session=readSession(),history="],
       [
@@ -26,6 +26,10 @@
       [
         'timeDisplay.textContent=formatDuration(session.elapsed);setStatus("タイマー停止。おつかれさまでした！","done")',
         'timeDisplay.textContent=completionMessageVisible?formatDuration(session.elapsed):"00:00:00";setStatus(completionMessageVisible?"タイマー停止。おつかれさまでした！":"準備ができたらタイマーを開始してください。",completionMessageVisible?"done":"")'
+      ],
+      [
+        'if(session&&session.state==="running"&&document.visibilityState==="visible")finishSession();else if(session&&session.state==="countdown"&&Date.now()>=session.deadlineAt){session.state="missed";saveSession()}renderTimer();',
+        'if(session&&session.state==="running"&&document.visibilityState==="visible"){finishSession();completionMessageVisible=true}else if(session&&session.state==="countdown"&&Date.now()>=session.deadlineAt){session.state="missed";saveSession()}renderTimer();'
       ]
     ];
     for (const [before, after] of timerPatches) {
@@ -41,7 +45,7 @@
       .goal-card{margin-top:16px}.goal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}.goal-controls label{display:grid;gap:8px}
       .goal-controls input{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.goal-controls button{min-width:100px}
       #goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}.goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}
-      .calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{box-shadow:inset 0 0 0 2px #f59e0b!important}
+      .calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{outline:2px solid #f59e0b;outline-offset:-2px}
     `;
     html = html.replace("</head>", '<link rel="manifest" href="manifest.webmanifest"><style>' + styles + "</style></head>");
 
@@ -75,10 +79,10 @@
         if (/iphone|ipad|ipod/i.test(navigator.userAgent)) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
         close.addEventListener("click", () => { try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {} hide(); });
         window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; button.hidden = false; });
-        button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); const choice = await installEvent.userChoice; installEvent = null; button.hidden = true; if (choice.outcome === "accepted") hide(); });
+        button.addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; button.hidden = true; });
         window.addEventListener("appinstalled", hide);
         if ("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
-        if ("caches" in window) caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html; charset=utf-8" } }))).catch(() => {});
+        if ("caches" in window) caches.open("detox-smartphone-app-v1").then(cache => cache.put("./app-shell.html", new Response(document.documentElement.outerHTML, { headers: { "Content-Type": "text/html" } }))).catch(() => {});
       })();` + endScript + `<script type="module" src="./daily-goal.js"></scr` + `ipt>`;
     if (!html.includes("</body>")) throw new Error("アプリ本文の末尾が見つかりませんでした");
     html = html.replace("</body>", installScript + "</body>");
