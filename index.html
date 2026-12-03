@@ -17,32 +17,51 @@
     let html = await response.text();
     const manifestLink = '<link rel="manifest" href="manifest.webmanifest">';
     const installStyles = `
-      .install-guide{margin:0 0 16px;padding:16px;border:1px solid #38bdf8;border-radius:16px;background:rgba(8,47,73,.55);color:#e0f2fe;line-height:1.65}
-      .install-guide h2{margin:0 0 6px;font-size:1.05rem;color:#f8fafc}
+      .install-guide{position:relative;margin:0 0 16px;padding:16px 48px 16px 16px;border:1px solid #38bdf8;border-radius:16px;background:rgba(8,47,73,.55);color:#e0f2fe;line-height:1.65}
+      .install-guide h3{margin:0 0 6px;font-size:1.05rem;color:#f8fafc}
       .install-guide p{margin:6px 0}
-      .install-guide ol{margin:8px 0 0;padding-left:1.5rem}
       .install-guide button{margin-top:10px;padding:9px 14px;border:0;border-radius:10px;background:#38bdf8;color:#082f49;font:inherit;font-weight:700;cursor:pointer}
       .install-guide button:focus-visible{outline:3px solid white;outline-offset:3px}
       .install-guide .install-help{font-size:.9rem;color:#bae6fd}
+      .install-guide .dismiss-install-guide{position:absolute;top:8px;right:8px;width:36px;height:36px;margin:0;padding:0;border:1px solid #7dd3fc;border-radius:50%;background:transparent;color:#e0f2fe;font-size:1.35rem;line-height:1;cursor:pointer}
     `;
     html = html.replace("</head>", `${manifestLink}<style>${installStyles}</style></head>`);
 
-    const installGuide = `<aside class="install-guide" aria-labelledby="installGuideHeading">
-      <h2 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h2>
+    const installGuide = `<aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading">
+      <button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button>
+      <h3 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h3>
       <p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p>
       <p class="install-help" id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）を開き、「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
       <button id="installAppButton" type="button" hidden>アプリをインストール</button>
     </aside>`;
-    if (!html.includes('<section id="settingsScreen"')) throw new Error("設定画面が見つかりませんでした");
-    html = html.replace('<section id="settingsScreen"', `${installGuide}<section id="settingsScreen"`);
+    const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
+    if (!html.includes(settingsHeading)) throw new Error("設定画面が見つかりませんでした");
+    html = html.replace(settingsHeading, `${settingsHeading}${installGuide}`);
 
     const installScript = `<script>
       (() => {
+        const guide = document.getElementById("installGuide");
         const button = document.getElementById("installAppButton");
         const help = document.getElementById("installHelp");
+        const dismissButton = document.getElementById("dismissInstallGuide");
+        const dismissedKey = "detox-smartphone-install-guide-dismissed-v1";
         let installEvent;
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const isInstalled = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+        const hideGuide = () => { guide.hidden = true; };
+        const markInstalled = () => {
+          try { localStorage.setItem(dismissedKey, "installed"); } catch (_) {}
+          hideGuide();
+        };
+        try {
+          if (localStorage.getItem(dismissedKey)) hideGuide();
+        } catch (_) {}
+        if (isInstalled()) markInstalled();
         if (isIOS) help.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
+        dismissButton.addEventListener("click", () => {
+          try { localStorage.setItem(dismissedKey, "dismissed"); } catch (_) {}
+          hideGuide();
+        });
         window.addEventListener("beforeinstallprompt", event => {
           event.preventDefault();
           installEvent = event;
@@ -51,14 +70,13 @@
         button.addEventListener("click", async () => {
           if (!installEvent) return;
           installEvent.prompt();
-          await installEvent.userChoice;
+          const choice = await installEvent.userChoice;
           installEvent = null;
           button.hidden = true;
+          if (choice.outcome === "accepted") markInstalled();
         });
-        window.addEventListener("appinstalled", () => {
-          button.hidden = true;
-          help.textContent = "ホーム画面への追加が完了しました。アイコンからアプリを開けます。";
-        });
+        window.addEventListener("appinstalled", markInstalled);
+        document.addEventListener("visibilitychange", () => { if (isInstalled()) markInstalled(); });
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("オフライン用データを準備できませんでした。", error));
         }
