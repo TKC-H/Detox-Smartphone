@@ -1,4 +1,4 @@
-const CACHE_NAME = "detox-smartphone-app-v2";
+const CACHE_NAME = "detox-smartphone-app-v3";
 const PRECACHE_URLS = ["./", "./manifest.webmanifest", "./icons/app-icon.svg", "./icons/app-icon-maskable.svg", "./offline.html"];
 
 self.addEventListener("install", event => {
@@ -23,7 +23,7 @@ self.addEventListener("fetch", event => {
   if (event.request.mode === "navigate") {
     event.respondWith((async () => {
       try {
-        const networkResponse = await fetch(event.request);
+        const networkResponse = await fetch(event.request, { cache: "no-store" });
         if (networkResponse.ok) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(event.request, networkResponse.clone());
