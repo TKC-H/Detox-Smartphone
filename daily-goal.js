@@ -1,6 +1,6 @@
 import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 (() => {
   const FIRESTORE_DATABASE_ID = "detox-smartphone-date2";
@@ -63,27 +63,6 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from "https://
       input.value = String(weeklyGoals[selectedDay]);
       statusText(`${WEEKDAYS[selectedDay]}曜日の目標は ${weeklyGoals[selectedDay]} 分です。`);
     });
-  }
-
-  // Friend goals live in a separate document so Firestore can grant access to
-  // friends without exposing the rest of a user's private profile settings.
-  const friendsScreen = document.getElementById("friendsScreen");
-  let friendGoalList = null;
-  let friendGoalStatus = null;
-  if (friendsScreen) {
-    const card = document.createElement("div");
-    card.className = "panel";
-    const heading = document.createElement("h3");
-    heading.textContent = "フレンドの曜日ごとの目標";
-    friendGoalStatus = document.createElement("p");
-    friendGoalStatus.className = "account-status";
-    friendGoalStatus.setAttribute("role", "status");
-    friendGoalStatus.setAttribute("aria-live", "polite");
-    friendGoalStatus.textContent = "Googleログイン後に表示されます。";
-    friendGoalList = document.createElement("ul");
-    friendGoalList.className = "user-list";
-    card.append(heading, friendGoalStatus, friendGoalList);
-    friendsScreen.append(card);
   }
 
   function readGoal() {
@@ -159,51 +138,6 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from "https://
     await setDoc(goalRef, data, { merge: true });
   }
 
-  async function refreshFriendGoals() {
-    if (!friendGoalList || !friendGoalStatus) return;
-    friendGoalList.replaceChildren();
-    if (!user || !firestore) {
-      friendGoalStatus.textContent = "フレンドの目標を見るにはGoogleログインしてください。";
-      return;
-    }
-    friendGoalStatus.textContent = "フレンドの目標を読み込んでいます…";
-    try {
-      const friends = await getDocs(collection(firestore, "users", user.uid, "friends"));
-      if (friends.empty) {
-        friendGoalStatus.textContent = "フレンドがまだいません。";
-        return;
-      }
-      const rows = await Promise.all(friends.docs.map(async friend => {
-        const [profileSnapshot, goalSnapshot] = await Promise.all([
-          getDoc(doc(firestore, "profiles", friend.id)),
-          getDoc(doc(firestore, "users", friend.id, "goals", "daily"))
-        ]);
-        const profile = profileSnapshot.exists() ? profileSnapshot.data() : {};
-        const goalData = goalSnapshot.exists() ? goalSnapshot.data() : {};
-        const cloudWeekly = goalData.weeklyDetoxGoalMinutes;
-        const row = document.createElement("li");
-        row.className = "user-card";
-        const name = document.createElement("strong");
-        name.textContent = profile.name || "フレンド";
-        const value = document.createElement("span");
-        if (isValidWeeklyGoals(cloudWeekly)) {
-          value.textContent = WEEKDAYS.map((day, index) => `${day} ${Number(cloudWeekly[index])}分`).join(" ・ ");
-        } else {
-          const oldGoal = Number(goalData.dailyDetoxGoalMinutes);
-          value.textContent = Number.isInteger(oldGoal) && oldGoal >= 1 && oldGoal <= 1440
-            ? `毎日 ${oldGoal} 分` : "目標未設定";
-        }
-        row.append(name, value);
-        return row;
-      }));
-      friendGoalList.replaceChildren(...rows);
-      friendGoalStatus.textContent = "フレンドの曜日ごとの目標時間です。";
-    } catch (error) {
-      console.warn("フレンドの目標時間を読み込めませんでした。", error);
-      friendGoalStatus.textContent = "目標時間を読み込めませんでした。Firestoreルールを確認してください。";
-    }
-  }
-
   saveButton.addEventListener("click", async () => {
     const value = Number(input.value);
     if (!Number.isInteger(value) || value < 1 || value > 1440) {
@@ -218,7 +152,6 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from "https://
       statusText(`${WEEKDAYS[selectedDay]}曜日の目標を${value}分に保存しました。Google連携時に同期されます。`);
       if (user && firestore) {
         await syncGoal();
-        await refreshFriendGoals();
       }
       scheduleCalendarPaint();
     } catch (error) {
@@ -244,15 +177,13 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from "https://
       user = nextUser;
       if (!user) {
         statusText(`現在の目標：${WEEKDAYS[selectedDay]}曜日 ${weeklyGoals[selectedDay]} 分。Google連携時に同期されます。`);
-        void refreshFriendGoals();
         return;
       }
-      syncGoal().then(refreshFriendGoals).catch(error => {
+      syncGoal().catch(error => {
         console.warn("デトックス目標を同期できませんでした。", error);
         statusText("目標は端末に保存されています。Google同期は次回再試行します。");
       });
     });
-    document.getElementById("friendsTab")?.addEventListener("click", () => { void refreshFriendGoals(); });
   } catch (error) {
     console.warn("目標のクラウド同期を初期化できませんでした。", error);
   }
