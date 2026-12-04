@@ -9,6 +9,20 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(a)/friends/$(b));
     }
 
+    function validWeeklyGoals(data) {
+      return !('weeklyDetoxGoalMinutes' in data)
+        || (data.weeklyDetoxGoalMinutes is map
+          && data.weeklyDetoxGoalMinutes.keys().hasAll(['0', '1', '2', '3', '4', '5', '6'])
+          && data.weeklyDetoxGoalMinutes.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])
+          && data.weeklyDetoxGoalMinutes['0'] is int && data.weeklyDetoxGoalMinutes['0'] >= 1 && data.weeklyDetoxGoalMinutes['0'] <= 1440
+          && data.weeklyDetoxGoalMinutes['1'] is int && data.weeklyDetoxGoalMinutes['1'] >= 1 && data.weeklyDetoxGoalMinutes['1'] <= 1440
+          && data.weeklyDetoxGoalMinutes['2'] is int && data.weeklyDetoxGoalMinutes['2'] >= 1 && data.weeklyDetoxGoalMinutes['2'] <= 1440
+          && data.weeklyDetoxGoalMinutes['3'] is int && data.weeklyDetoxGoalMinutes['3'] >= 1 && data.weeklyDetoxGoalMinutes['3'] <= 1440
+          && data.weeklyDetoxGoalMinutes['4'] is int && data.weeklyDetoxGoalMinutes['4'] >= 1 && data.weeklyDetoxGoalMinutes['4'] <= 1440
+          && data.weeklyDetoxGoalMinutes['5'] is int && data.weeklyDetoxGoalMinutes['5'] >= 1 && data.weeklyDetoxGoalMinutes['5'] <= 1440
+          && data.weeklyDetoxGoalMinutes['6'] is int && data.weeklyDetoxGoalMinutes['6'] >= 1 && data.weeklyDetoxGoalMinutes['6'] <= 1440);
+    }
+
     // Public directory fields are searchable by authenticated users.
     match /profiles/{uid} {
       allow read: if signedIn();
@@ -27,14 +41,15 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
-    // Daily goals are private to the owner and their confirmed friends.
+    // Goal data is readable by the owner and confirmed friends; only the owner writes it.
     match /users/{uid}/goals/{goalId} {
       allow read: if signedIn() && (request.auth.uid == uid || isFriend(request.auth.uid, uid));
       allow create, update: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.dailyDetoxGoalMinutes is int
         && request.resource.data.dailyDetoxGoalMinutes >= 1
-        && request.resource.data.dailyDetoxGoalMinutes <= 1440;
+        && request.resource.data.dailyDetoxGoalMinutes <= 1440
+        && validWeeklyGoals(request.resource.data);
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
