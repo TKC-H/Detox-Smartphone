@@ -1,6 +1,6 @@
 import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 (() => {
   const FIRESTORE_DATABASE_ID = "detox-smartphone-date2";
@@ -16,6 +16,44 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
   let user = null;
   let firestore = null;
   let paintQueued = false;
+
+  // Keep the existing app's shareHistory data contract, while presenting the
+  // checkbox as an opt-out: checked means "do not share my history".
+  const privacyCheckbox = document.getElementById("shareHistoryInput");
+  if (privacyCheckbox) {
+    const checkedDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked");
+    if (checkedDescriptor?.get && checkedDescriptor?.set) {
+      Object.defineProperty(privacyCheckbox, "checked", {
+        configurable: true,
+        get() { return !checkedDescriptor.get.call(this); },
+        set(value) { checkedDescriptor.set.call(this, !Boolean(value)); }
+      });
+    }
+    const labelText = privacyCheckbox.closest("label")?.querySelector("span");
+    if (labelText) labelText.textContent = "フレンドに自分の計測履歴を見せない";
+    privacyCheckbox.setAttribute("aria-label", "フレンドに自分の計測履歴を見せない");
+  }
+
+  // Friend goals live in a separate document so Firestore can grant access to
+  // friends without exposing the rest of a user's private profile settings.
+  const friendsScreen = document.getElementById("friendsScreen");
+  let friendGoalList = null;
+  let friendGoalStatus = null;
+  if (friendsScreen) {
+    const card = document.createElement("div");
+    card.className = "panel";
+    const heading = document.createElement("h3");
+    heading.textContent = "フレンドの一日の目標";
+    friendGoalStatus = document.createElement("p");
+    friendGoalStatus.className = "account-status";
+    friendGoalStatus.setAttribute("role", "status");
+    friendGoalStatus.setAttribute("aria-live", "polite");
+    friendGoalStatus.textContent = "Googleログイン後に表示されます。";
+    friendGoalList = document.createElement("ul");
+    friendGoalList.className = "user-list";
+    card.append(heading, friendGoalStatus, friendGoalList);
+    friendsScreen.append(card);
+  }
 
   function readGoal() {
     const value = Number(localStorage.getItem(GOAL_KEY));
@@ -38,6 +76,7 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
     const ref = doc(firestore, "users", user.uid, "profile", "settings");
     if (localStorage.getItem(PENDING_KEY) === "1") {
       await setDoc(ref, { dailyDetoxGoalMinutes: readGoal(), dailyDetoxGoalUpdatedAt: Date.now() }, { merge: true });
+      await setDoc(doc(firestore, "users", user.uid, "goals", "daily"), { dailyDetoxGoalMinutes: readGoal(), updatedAt: Date.now() }, { merge: true });
       localStorage.removeItem(PENDING_KEY);
       statusText("目標を端末とGoogleアカウントに保存しました。");
       return;
@@ -51,7 +90,46 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
       await setDoc(ref, { dailyDetoxGoalMinutes: readGoal(), dailyDetoxGoalUpdatedAt: Date.now() }, { merge: true });
       statusText("現在の目標をGoogleアカウントに保存しました。");
     }
+    await setDoc(doc(firestore, "users", user.uid, "goals", "daily"), { dailyDetoxGoalMinutes: readGoal(), updatedAt: Date.now() }, { merge: true });
     scheduleCalendarPaint();
+  }
+
+  async function refreshFriendGoals() {
+    if (!friendGoalList || !friendGoalStatus) return;
+    friendGoalList.replaceChildren();
+    if (!user || !firestore) {
+      friendGoalStatus.textContent = "フレンドの目標を見るにはGoogleログインしてください。";
+      return;
+    }
+    friendGoalStatus.textContent = "フレンドの目標を読み込んでいます…";
+    try {
+      const friends = await getDocs(collection(firestore, "users", user.uid, "friends"));
+      if (friends.empty) {
+        friendGoalStatus.textContent = "フレンドがまだいません。";
+        return;
+      }
+      const rows = await Promise.all(friends.docs.map(async friend => {
+        const [profileSnapshot, goalSnapshot] = await Promise.all([
+          getDoc(doc(firestore, "profiles", friend.id)),
+          getDoc(doc(firestore, "users", friend.id, "goals", "daily"))
+        ]);
+        const profile = profileSnapshot.exists() ? profileSnapshot.data() : {};
+        const goal = goalSnapshot.exists() ? Number(goalSnapshot.data().dailyDetoxGoalMinutes) : NaN;
+        const row = document.createElement("li");
+        row.className = "user-card";
+        const name = document.createElement("strong");
+        name.textContent = profile.name || "フレンド";
+        const value = document.createElement("span");
+        value.textContent = Number.isInteger(goal) && goal >= 1 && goal <= 1440 ? `一日 ${goal} 分` : "目標未設定";
+        row.append(name, value);
+        return row;
+      }));
+      friendGoalList.replaceChildren(...rows);
+      friendGoalStatus.textContent = "フレンドの目標時間です。";
+    } catch (error) {
+      console.warn("フレンドの目標時間を読み込めませんでした。", error);
+      friendGoalStatus.textContent = "目標時間を読み込めませんでした。Firestoreルールを確認してください。";
+    }
   }
 
   saveButton.addEventListener("click", async () => {
@@ -65,7 +143,10 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
       setLocalGoal(value);
       localStorage.setItem(PENDING_KEY, "1");
       statusText(`目標をこの端末に保存しました（${value}分）。Google連携時に同期されます。`);
-      if (user && firestore) await syncGoal();
+      if (user && firestore) {
+        await syncGoal();
+        await refreshFriendGoals();
+      }
       scheduleCalendarPaint();
     } catch (error) {
       console.warn("デトックス目標を保存できませんでした。", error);
@@ -90,13 +171,15 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
       user = nextUser;
       if (!user) {
         statusText(`現在の目標は一日 ${readGoal()} 分です。この端末に保存されています。Google連携時に同期されます。`);
+        void refreshFriendGoals();
         return;
       }
-      syncGoal().catch(error => {
+      syncGoal().then(refreshFriendGoals).catch(error => {
         console.warn("デトックス目標を同期できませんでした。", error);
         statusText("目標は端末に保存されています。Google同期は次回再試行します。");
       });
     });
+    document.getElementById("friendsTab")?.addEventListener("click", () => { void refreshFriendGoals(); });
   } catch (error) {
     console.warn("目標のクラウド同期を初期化できませんでした。", error);
   }

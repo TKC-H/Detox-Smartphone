@@ -27,6 +27,17 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
+    // Daily goals are private to the owner and their confirmed friends.
+    match /users/{uid}/goals/{goalId} {
+      allow read: if signedIn() && (request.auth.uid == uid || isFriend(request.auth.uid, uid));
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.dailyDetoxGoalMinutes is int
+        && request.resource.data.dailyDetoxGoalMinutes >= 1
+        && request.resource.data.dailyDetoxGoalMinutes <= 1440;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     // A user's history is private unless they opted in and the reader is a friend.
     match /users/{uid}/history/{entryId} {
       allow read: if signedIn() && (request.auth.uid == uid
