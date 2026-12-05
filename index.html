@@ -22,7 +22,7 @@
     const runningMarker = 'if(session.state==="running"){if(document.visibilityState==="visible")';
     if (!html.includes(finishMarker) || !html.includes(runningMarker)) throw new Error("タイマー処理コードの形式が想定と異なります");
     
-    const bedtimeHelpers = 'function bedtimeSettings(){try{const v=JSON.parse(localStorage.getItem("detox-smartphone-bedtime-v1")||"null");return v&&v.enabled&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.bedtime)&&/^([01]\\d\vert{}2[0-3]):[0-5]\\d$/.test(v.wakeTime)?v:null}catch(_){return null}}function bedtimeMinutes(value){const[h,m]=value.split(":").map(Number);return h*60+m}function isBedtimeAt(timestamp){const b=bedtimeSettings();if(!b)return false;const d=new Date(timestamp),minute=d.getHours()*60+d.getMinutes(),start=bedtimeMinutes(b.bedtime),end=bedtimeMinutes(b.wakeTime);return start===end?false:start<end?minute>=start&&minute<end:minute>=start||minute<end}function nextBedtimeAt(timestamp){const b=bedtimeSettings();if(!b||isBedtimeAt(timestamp))return null;const d=new Date(timestamp),start=bedtimeMinutes(b.bedtime),candidate=new Date(d.getFullYear(),d.getMonth(),d.getDate(),Math.floor(start/60),start%60,0,0);if(candidate.getTime()<=timestamp)candidate.setDate(candidate.getDate()+1);return candidate.getTime()}';
+    const bedtimeHelpers = 'function bedtimeSettings(){try{const v=JSON.parse(localStorage.getItem("detox-smartphone-bedtime-v1")||"null");return v&&v.enabled&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.bedtime)&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.wakeTime)?v:null}catch(_){return null}}function bedtimeMinutes(value){const[h,m]=value.split(":").map(Number);return h*60+m}function isBedtimeAt(timestamp){const b=bedtimeSettings();if(!b)return false;const d=new Date(timestamp),minute=d.getHours()*60+d.getMinutes(),start=bedtimeMinutes(b.bedtime),end=bedtimeMinutes(b.wakeTime);return start===end?false:start<end?minute>=start&&minute<end:minute>=start||minute<end}function nextBedtimeAt(timestamp){const b=bedtimeSettings();if(!b||isBedtimeAt(timestamp))return null;const d=new Date(timestamp),start=bedtimeMinutes(b.bedtime),candidate=new Date(d.getFullYear(),d.getMonth(),d.getDate(),Math.floor(start/60),start%60,0,0);if(candidate.getTime()<=timestamp)candidate.setDate(candidate.getDate()+1);return candidate.getTime()}';
     html = html.replace(finishMarker, bedtimeHelpers + 'function finishSession(){if(session.state!=="finished"){const now=Date.now(),started=session.startAt||now,cutoff=nextBedtimeAt(started);session.elapsed=isBedtimeAt(started)?0:Math.max(0,Math.min(now,cutoff||now)-started);session.state="finished";session.finishedAt=isBedtimeAt(started)?now:Math.min(now,cutoff||now)}if(!isBedtimeAt(session.startAt||Date.now())&&session.elapsed>0)addFinishedSessionToHistory();else session.historySaved=true}');
     html = html.replace(runningMarker, 'if(session.state==="running"){const cutoff=nextBedtimeAt(session.startAt||Date.now());if(isBedtimeAt(Date.now())||(cutoff&&Date.now()>=cutoff)){finishSession();renderTimer();return}if(document.visibilityState==="visible")');
     html = html.replace('db=getFirestore(app)', 'db=getFirestore(app,"detox-smartphone-date2")');
@@ -51,4 +51,117 @@
     const sClose = '</' + 'script>';
 
     const bootScript = sOpen + '>' +
-      '(()=>{const key="detox-smartphone-bedtime-v1";function settings(){try{return JSON.parse(localStorage.getItem(key)||"null")}catch(_){return null}}function minutes
+      '(()=>{const key="detox-smartphone-bedtime-v1";function settings(){try{return JSON.parse(localStorage.getItem(key)||"null")}catch(_){return null}}function minutes(s){if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(s||""))return null;const[h,m]=s.split(":").map(Number);return h*60+m}function asleep(){const b=settings();if(!b||!b.enabled)return false;const a=minutes(b.bedtime),w=minutes(b.wakeTime),n=new Date(),now=n.getHours()*60+n.getMinutes();if(a===null||w===null||a===w)return false;return a<w?now>=a&&now<w:now>=a||now<w}const start=document.getElementById("startButton");if(start)start.addEventListener("click",event=>{if(asleep()){event.preventDefault();event.stopImmediatePropagation();const s=document.getElementById("status");if(s)s.textContent="就寝時間帯のため計測できません。起床時間以降に開始してください。"}},true);const guide=document.getElementById("installGuide"),button=document.getElementById("installAppButton"),close=document.getElementById("dismissInstallGuide"),help=document.getElementById("installHelp"),dismissed="detox-smartphone-install-guide-dismissed-v1";let installEvent;const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;const hide=()=>{if(guide)guide.hidden=true};try{if(localStorage.getItem(dismissed))hide()}catch(_){}if(installed())hide();if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&help)help.textContent="追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";if(close)close.addEventListener("click",()=>{try{localStorage.setItem(dismissed,"dismissed")}catch(_){}hide()});window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installEvent=event;if(button)button.hidden=false});if(button)button.addEventListener("click",async()=>{if(!installEvent)return;installEvent.prompt();await installEvent.userChoice;installEvent=null;button.hidden=true});window.addEventListener("appinstalled",hide);if("serviceWorker"in navigator)navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("オフライン用データを準備できませんでした。",error))})();' +
+      sClose;
+
+    const moduleScripts =
+      sOpen + ' type="module" src="./daily-goal.js">' + sClose +
+      sOpen + ' type="module" src="./bedtime.js">' + sClose +
+      sOpen + ' type="module">' +
+      'import { getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";' +
+      'import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";' +
+      'const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];' +
+      'function getDb() { const apps = getApps(); return apps.length ? getFirestore(apps[0], "detox-smartphone-date2") : null; }' +
+      'function localDateKey(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }' +
+      'function isValidWeeklyGoals(v) { return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]) >= 1 && Number(v[d]) <= 1440); }' +
+      'function aggregateDailyMinutes(entries, daysCount = 7) {' +
+      '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
+      '  const totalsMs = new Map();' +
+      '  for (const e of validEntries) { const k = localDateKey(new Date(e.finishedAt)); totalsMs.set(k, (totalsMs.get(k) || 0) + e.elapsed); }' +
+      '  const dailySeries = [], now = new Date();' +
+      '  for (let i = daysCount - 1; i >= 0; i--) {' +
+      '    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);' +
+      '    const k = localDateKey(d);' +
+      '    dailySeries.push({ dateKey: k, label: (d.getMonth() + 1) + "/" + d.getDate() + "(" + WEEKDAYS[d.getDay()] + ")", dayOfWeek: d.getDay(), minutes: Math.floor((totalsMs.get(k) || 0) / 60000) });' +
+      '  }' +
+      '  return { validEntries, dailySeries };' +
+      '}' +
+      'function renderDailyChartHTML(dailySeries, weeklyGoals) {' +
+      '  const maxMinutes = Math.max(60, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));' +
+      '  const barsHtml = dailySeries.map(item => {' +
+      '    const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);' +
+      '    const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));' +
+      '    const goalPct = Math.min(100, Math.round((goal / maxMinutes) * 100));' +
+      '    const achieved = item.minutes >= goal;' +
+      '    return "<div style=\\"flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:36px;\\">" +' +
+      '      "<span style=\\"font-size:11px;font-weight:600;color:" + (achieved ? "#4ade80" : "#cbd5e1") + ";\\">" + item.minutes + "分</span>" +' +
+      '      "<div style=\\"position:relative;width:100%;max-width:32px;height:120px;background:#1e293b;border-radius:6px;display:flex;align-items:flex-end;overflow:hidden;\\">" +' +
+      '        "<div style=\\"position:absolute;left:0;right:0;bottom:" + goalPct + "%;border-top:2px dashed #f59e0b;z-index:2;\\"></div>" +' +
+      '        "<div style=\\"width:100%;height:" + heightPct + "%;background:" + (achieved ? "#16a34a" : "#3b82f6") + ";border-radius:4px 4px 0 0;\\"></div>" +' +
+      '      "</div><span style=\\"font-size:10px;color:#94a3b8;white-space:nowrap;\\">" + item.label + "</span></div>";' +
+      '  }).join("");' +
+      '  return "<div style=\\"margin:12px 0;padding:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;\\">" +' +
+      '    "<div style=\\"display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:#e2e8f0;\\"><strong>直近7日間のデトックス推移</strong><span style=\\"font-size:11px;color:#f59e0b;\\">--- 破線: 目標</span></div>" +' +
+      '    "<div style=\\"display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding-top:8px;\\">" + barsHtml + "</div></div>";' +
+      '}' +
+      'function getOrCreateModal() {' +
+      '  let modal = document.getElementById("friendDetailModal");' +
+      '  if (modal) return modal;' +
+      '  modal = document.createElement("div"); modal.id = "friendDetailModal";' +
+      '  modal.innerHTML = "<div id=\\"friendDetailContent\\"><div style=\\"display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;\\"><h3 id=\\"friendDetailTitle\\" style=\\"margin:0;font-size:18px;\\">フレンド詳細</h3><button type=\\"button\\" id=\\"closeFriendDetail\\" style=\\"background:#334155;color:#f8fafc;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;\\">閉じる</button></div><div id=\\"friendDetailBody\\" style=\\"font-size:14px;line-height:1.6;\\">読み込み中...</div></div>";' +
+      '  document.body.appendChild(modal);' +
+      '  modal.querySelector("#closeFriendDetail").addEventListener("click", () => modal.style.display = "none");' +
+      '  modal.addEventListener("click", e => { if (e.target === modal) modal.style.display = "none"; });' +
+      '  return modal;' +
+      '}' +
+      'window.openFriendDetail = async function(friendUid, friendName = "フレンド") {' +
+      '  const db = getDb(); if (!db) return;' +
+      '  const modal = getOrCreateModal();' +
+      '  document.getElementById("friendDetailTitle").textContent = friendName + " の詳細";' +
+      '  document.getElementById("friendDetailBody").innerHTML = "<p style=\\"color:#94a3b8;\\">データを読み込んでいます...</p>";' +
+      '  modal.style.display = "flex";' +
+      '  let weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));' +
+      '  try {' +
+      '    const goalSnap = await getDoc(doc(db, "users", friendUid, "goals", "daily"));' +
+      '    if (goalSnap.exists()) {' +
+      '      const gData = goalSnap.data();' +
+      '      if (isValidWeeklyGoals(gData.weeklyDetoxGoalMinutes)) weeklyGoals = gData.weeklyDetoxGoalMinutes;' +
+      '      else if (Number.isInteger(gData.dailyDetoxGoalMinutes)) weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, gData.dailyDetoxGoalMinutes]));' +
+      '    }' +
+      '  } catch (e) { console.warn("目標取得エラー", e); }' +
+      '  const goalsHtml = "<div style=\\"margin-bottom:16px;padding:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;\\"><div style=\\"font-weight:600;margin-bottom:8px;color:#e2e8f0;\\">曜日ごとの目標時間</div><div style=\\"display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;\\">" +' +
+      '    WEEKDAYS.map((day, idx) => "<div style=\\"background:#1e293b;padding:6px 2px;border-radius:6px;\\"><div style=\\"font-size:11px;color:#94a3b8;\\">" + day + "</div><div style=\\"font-size:12px;font-weight:600;color:#38bdf8;\\">" + weeklyGoals[idx] + "分</div></div>").join("") + "</div></div>";' +
+      '  try {' +
+      '    const profileSnap = await getDoc(doc(db, "profiles", friendUid));' +
+      '    const profileData = profileSnap.exists() ? profileSnap.data() : {};' +
+      '    if (profileData.shareHistory === false) {' +
+      '      document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#94a3b8;text-align:center;\\">このユーザーはアカウント設定で「履歴を公開しない」に設定しているため、履歴およびグラフは表示されません（目標時間のみ表示しています）。</div>";' +
+      '      return;' +
+      '    }' +
+      '    const historySnap = await getDocs(collection(db, "users", friendUid, "history"));' +
+      '    const rawEntries = historySnap.docs.map(d => d.data()).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));' +
+      '    const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);' +
+      '    const chartHtml = renderDailyChartHTML(dailySeries, weeklyGoals);' +
+      '    const recentListHtml = validEntries.length === 0 ? "<p style=\\"color:#94a3b8;font-size:13px;\\">1分以上の計測履歴はまだありません。</p>" : "<div style=\\"display:flex;flex-direction:column;gap:6px;margin-top:8px;\\">" +' +
+      '      validEntries.slice(0, 15).map(entry => { const d = new Date(entry.finishedAt), mins = Math.floor(entry.elapsed / 60000); return "<div style=\\"display:flex;justify-content:space-between;padding:8px 10px;background:#0f172a;border-radius:8px;font-size:13px;\\"><span style=\\"color:#cbd5e1;\\">" + (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0") + "</span><strong style=\\"color:#4ade80;\\">" + mins + " 分</strong></div>"; }).join("") + "</div>";' +
+      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml + "<div style=\\"margin-top:14px;\\"><strong style=\\"font-size:13px;color:#e2e8f0;\\">最近の記録</strong>" + recentListHtml + "</div>";' +
+      '  } catch (error) {' +
+      '    console.error("履歴取得エラー", error);' +
+      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#f87171;text-align:center;\\">履歴データの読み込み権限がないか、非公開です（目標時間のみ表示）。</div>";' +
+      '  }' +
+      '};' +
+      'document.addEventListener("click", e => {' +
+      '  const btn = e.target.closest("button, a");' +
+      '  if (!btn) return;' +
+      '  const text = btn.textContent.trim();' +
+      '  if ((text === "履歴を見る" || text === "詳細を見る") && btn.dataset.friendUid) {' +
+      '    e.preventDefault(); e.stopPropagation();' +
+      '    window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || "フレンド");' +
+      '  }' +
+      '});' +
+      'setInterval(() => { document.querySelectorAll("button, a").forEach(el => { if (el.textContent.trim() === "履歴を見る") el.textContent = "詳細を見る"; }); }, 500);' +
+      sClose;
+
+    html = html.replace(/<\/body\s*>/i, bootScript + moduleScripts + '</body>');
+    document.open(); document.write(html); document.close();
+  } catch (error) {
+    console.error("アプリの読み込みに失敗しました。", error);
+    document.body.innerHTML = "";
+    const paragraph = document.createElement("p");
+    paragraph.textContent = error.name === "AbortError" ? "読み込みがタイムアウトしました。通信状態を確認して、再読み込みしてください。" : `アプリを読み込めませんでした。通信状態を確認して、再読み込みしてください。 (${error.message})`;
+    const retry = document.createElement("button"); retry.type = "button"; retry.textContent = "再読み込み"; retry.addEventListener("click", () => location.reload()); document.body.append(paragraph, retry);
+  } finally { clearTimeout(timeoutId); }
+})();
+</script>
+</body>
+</html>
