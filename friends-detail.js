@@ -13,18 +13,22 @@ import {
 } from "./firebase-shared.js";
 
 (() => {
+  // 無限ループを防ぐため、一括監視ではなく必要なタイミングだけボタン表記を整える安全な関数
   function relabelFriendButtons() {
     const buttons = document.querySelectorAll("button, a");
     for (const btn of buttons) {
-      if (btn.textContent.trim() === "履歴を見る" || btn.textContent.trim() === "詳細を見る") {
+      if (btn.textContent.trim() === "履歴を見る") {
         btn.textContent = "詳細を見る";
       }
     }
   }
 
-  const observer = new MutationObserver(relabelFriendButtons);
-  observer.observe(document.body, { childList: true, subtree: true });
-  relabelFriendButtons();
+  // 画面切り替え時や一定間隔の軽いチェック（負荷がかからない安全な処理）
+  document.addEventListener("click", () => {
+    setTimeout(relabelFriendButtons, 150);
+    setTimeout(relabelFriendButtons, 600);
+  });
+  window.addEventListener("load", relabelFriendButtons);
 
   function getOrCreateModal() {
     let modal = document.getElementById("friendDetailModal");
@@ -74,7 +78,6 @@ import {
     let weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));
 
     try {
-      // 目標時間を取得
       const goalSnap = await getDoc(doc(firestore, "users", friendUid, "goals", "daily"));
       if (goalSnap.exists()) {
         const gData = goalSnap.data();
@@ -105,12 +108,10 @@ import {
     `;
 
     try {
-      // 公開プロフィール（shareHistoryフラグ）を取得
       const profileSnap = await getDoc(doc(firestore, "profiles", friendUid));
       const profileData = profileSnap.exists() ? profileSnap.data() : {};
       const isHistoryPublic = profileData.shareHistory !== false;
 
-      // 履歴が非公開設定の場合（目標時間のみを表示）
       if (!isHistoryPublic) {
         bodyEl.innerHTML = `
           ${goalsHtml}
@@ -121,7 +122,6 @@ import {
         return;
       }
 
-      // 履歴データを取得（orderByを使わず全件取得してクライアント側でソート）
       const historySnap = await getDocs(collection(firestore, "users", friendUid, "history"));
       const rawEntries = historySnap.docs.map(d => d.data());
       rawEntries.sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
@@ -159,7 +159,6 @@ import {
       `;
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
-      // 万が一履歴の読み取り権限やエラーが発生した場合でも、目標時間だけは必ず表示する
       bodyEl.innerHTML = `
         ${goalsHtml}
         <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#f87171; text-align:center;">
@@ -169,10 +168,12 @@ import {
     }
   };
 
+  // 「詳細を見る」または元の「履歴を見る」ボタンが押されたときにモーダルを開く
   document.addEventListener("click", event => {
     const btn = event.target.closest("button, a");
     if (!btn) return;
-    if (btn.textContent.trim() === "詳細を見る" && btn.dataset.friendUid) {
+    const text = btn.textContent.trim();
+    if ((text === "詳細を見る" || text === "履歴を見る") && btn.dataset.friendUid) {
       event.preventDefault();
       event.stopPropagation();
       window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || "フレンド");
