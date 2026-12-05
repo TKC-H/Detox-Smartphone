@@ -141,29 +141,39 @@
       '    }' +
       '    const historySnap = await getDocs(collection(db, "users", friendUid, "history"));' +
       '    const rawEntries = historySnap.docs.map(d => d.data()).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));' +
-      '    const { dailySeries } = aggregateDailyMinutes(rawEntries, 7);' +
+      '    const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);' +
       '    const chartHtml = renderDailyChartHTML(dailySeries, weeklyGoals);' +
-      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml;' +
+      '    const recentListHtml = validEntries.length === 0' +
+      '      ? "<p style=\\"color:#94a3b8;font-size:13px;margin-top:10px;\\">1分以上の計測履歴はまだありません。</p>"' +
+      '      : "<div style=\\"display:flex;flex-direction:column;gap:6px;margin-top:10px;\\"><strong style=\\"font-size:13px;color:#e2e8f0;\\">最近の記録</strong>" +' +
+      '        validEntries.slice(0, 10).map(entry => {' +
+      '          const d = new Date(entry.finishedAt);' +
+      '          const mins = Math.floor(entry.elapsed / 60_000);' +
+      '          const dateStr = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");' +
+      '          return "<div style=\\"display:flex;justify-content:space-between;padding:8px 10px;background:#0f172a;border-radius:8px;font-size:13px;\\"><span style=\\"color:#cbd5e1;\\">" + dateStr + "</span><strong style=\\"color:#4ade80;\\">" + mins + " 分</strong></div>";' +
+      '        }).join("") + "</div>";' +
+      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml + recentListHtml;' +
       '  } catch (error) {' +
       '    console.error("履歴取得エラー", error);' +
       '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
       '  }' +
       '};' +
       'window.addEventListener("click", e => {' +
-      '  const btn = e.target.closest("button, a");' +
+      '  const btn = e.target.closest("button, a, [data-friend-uid]");' +
       '  if (!btn) return;' +
       '  const text = btn.textContent.trim();' +
-      '  if (text === "履歴を見る" || text === "詳細を見る") {' +
+      '  const friendUid = btn.dataset.friendUid;' +
+      '  if (friendUid || text === "履歴を見る" || text === "詳細を見る") {' +
       '    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();' +
       '    const card = btn.closest(".friend-item, div");' +
-      '    let name = "フレンド";' +
-      '    if (card) {' +
+      '    let name = btn.dataset.friendName || "フレンド";' +
+      '    if (name === "フレンド" && card) {' +
       '      const nameEl = card.querySelector("span, strong, div");' +
       '      if (nameEl) name = nameEl.textContent.trim();' +
       '    }' +
       '    (async () => {' +
       '      const db = getDb(); if (!db) return;' +
-      '      let targetUid = btn.dataset.friendUid;' +
+      '      let targetUid = friendUid;' +
       '      if (!targetUid) {' +
       '        const snap = await getDocs(collection(db, "profiles"));' +
       '        snap.forEach(docSnap => {' +
