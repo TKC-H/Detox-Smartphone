@@ -13,23 +13,6 @@ import {
 } from "./firebase-shared.js";
 
 (() => {
-  // 無限ループを防ぐため、一括監視ではなく必要なタイミングだけボタン表記を整える安全な関数
-  function relabelFriendButtons() {
-    const buttons = document.querySelectorAll("button, a");
-    for (const btn of buttons) {
-      if (btn.textContent.trim() === "履歴を見る") {
-        btn.textContent = "詳細を見る";
-      }
-    }
-  }
-
-  // 画面切り替え時や一定間隔の軽いチェック（負荷がかからない安全な処理）
-  document.addEventListener("click", () => {
-    setTimeout(relabelFriendButtons, 150);
-    setTimeout(relabelFriendButtons, 600);
-  });
-  window.addEventListener("load", relabelFriendButtons);
-
   function getOrCreateModal() {
     let modal = document.getElementById("friendDetailModal");
     if (modal) return modal;
@@ -168,12 +151,13 @@ import {
     }
   };
 
-  // 「詳細を見る」または元の「履歴を見る」ボタンが押されたときにモーダルを開く
+  // ボタンの文言書き換えを行わず、クリックされた要素に data-friend-uid がある場合、
+  // あるいは「履歴を見る」「詳細を見る」という文字のボタンが押された場合に安全に反応する
   document.addEventListener("click", event => {
     const btn = event.target.closest("button, a");
     if (!btn) return;
     const text = btn.textContent.trim();
-    if ((text === "詳細を見る" || text === "履歴を見る") && btn.dataset.friendUid) {
+    if ((text === "履歴を見る" || text === "詳細を見る") && btn.dataset.friendUid) {
       event.preventDefault();
       event.stopPropagation();
       window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || "フレンド");
