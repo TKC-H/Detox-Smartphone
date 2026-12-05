@@ -10,84 +10,92 @@ service cloud.firestore {
     }
 
     function validWeeklyGoals(data) {
-      return !('weeklyDetoxGoalMinutes' in data)
-        || (data.weeklyDetoxGoalMinutes is map
-          && data.weeklyDetoxGoalMinutes.keys().hasAll(['0', '1', '2', '3', '4', '5', '6'])
-          && data.weeklyDetoxGoalMinutes.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])
-          && data.weeklyDetoxGoalMinutes['0'] is int && data.weeklyDetoxGoalMinutes['0'] >= 1 && data.weeklyDetoxGoalMinutes['0'] <= 1440
-          && data.weeklyDetoxGoalMinutes['1'] is int && data.weeklyDetoxGoalMinutes['1'] >= 1 && data.weeklyDetoxGoalMinutes['1'] <= 1440
-          && data.weeklyDetoxGoalMinutes['2'] is int && data.weeklyDetoxGoalMinutes['2'] >= 1 && data.weeklyDetoxGoalMinutes['2'] <= 1440
-          && data.weeklyDetoxGoalMinutes['3'] is int && data.weeklyDetoxGoalMinutes['3'] >= 1 && data.weeklyDetoxGoalMinutes['3'] <= 1440
-          && data.weeklyDetoxGoalMinutes['4'] is int && data.weeklyDetoxGoalMinutes['4'] >= 1 && data.weeklyDetoxGoalMinutes['4'] <= 1440
-          && data.weeklyDetoxGoalMinutes['5'] is int && data.weeklyDetoxGoalMinutes['5'] >= 1 && data.weeklyDetoxGoalMinutes['5'] <= 1440
-          && data.weeklyDetoxGoalMinutes['6'] is int && data.weeklyDetoxGoalMinutes['6'] >= 1 && data.weeklyDetoxGoalMinutes['6'] <= 1440);
+      return !('weeklyDetoxGoalMinutes' in data) || (
+        data.weeklyDetoxGoalMinutes is map &&
+        data.weeklyDetoxGoalMinutes.keys().hasAll(['0', '1', '2', '3', '4', '5', '6']) &&
+        data.weeklyDetoxGoalMinutes.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6']) &&
+        data.weeklyDetoxGoalMinutes['0'] is int && data.weeklyDetoxGoalMinutes['0'] >= 1 && data.weeklyDetoxGoalMinutes['0'] <= 1440 &&
+        data.weeklyDetoxGoalMinutes['1'] is int && data.weeklyDetoxGoalMinutes['1'] >= 1 && data.weeklyDetoxGoalMinutes['1'] <= 1440 &&
+        data.weeklyDetoxGoalMinutes['2'] is int && data.weeklyDetoxGoalMinutes['2'] >= 1 && data.weeklyDetoxGoalMinutes['2'] <= 1440 &&
+        data.weeklyDetoxGoalMinutes['3'] is int && data.weeklyDetoxGoalMinutes['3'] >= 1 && data.weeklyDetoxGoalMinutes['3'] <= 1440 &&
+        data.weeklyDetoxGoalMinutes['4'] is int && data.weeklyDetoxGoalMinutes['4'] >= 1 && data.weeklyDetoxGoalMinutes['4'] <= 1440 &&
+        data.weeklyDetoxGoalMinutes['5'] is int && data.weeklyDetoxGoalMinutes['5'] >= 1 && data.weeklyDetoxGoalMinutes['5'] <= 1440 &&
+        data.weeklyDetoxGoalMinutes['6'] is int && data.weeklyDetoxGoalMinutes['6'] >= 1 && data.weeklyDetoxGoalMinutes['6'] <= 1440
+      );
     }
 
-    // Public directory fields are searchable by authenticated users.
+    // 公開プロフィール（認証済みユーザーなら検索可能）
     match /profiles/{uid} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 40
-        && request.resource.data.usernameKey is string
-        && request.resource.data.uid == uid;
+      allow create, update: if signedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 40 &&
+        request.resource.data.usernameKey is string &&
+        request.resource.data.uid == uid;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Private profile settings are readable/writable only by their owner.
+    // 非公開設定（本人のみ）
     match /users/{uid}/profile/{profileId} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
-    // Goal data is readable by the owner and confirmed friends; only the owner writes it.
+    // 目標時間（本人および承認済みフレンドが読み取り可能、履歴非公開設定でも目標時間は閲覧可能）
     match /users/{uid}/goals/{goalId} {
       allow read: if signedIn() && (request.auth.uid == uid || isFriend(request.auth.uid, uid));
-      allow create, update: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.dailyDetoxGoalMinutes is int
-        && request.resource.data.dailyDetoxGoalMinutes >= 1
-        && request.resource.data.dailyDetoxGoalMinutes <= 1440
-        && validWeeklyGoals(request.resource.data);
+      allow create, update: if signedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.dailyDetoxGoalMinutes is int &&
+        request.resource.data.dailyDetoxGoalMinutes >= 1 &&
+        request.resource.data.dailyDetoxGoalMinutes <= 1440 &&
+        validWeeklyGoals(request.resource.data);
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // A user's history is private unless they opted in and the reader is a friend.
+    // 計測履歴（本人、またはフレンドかつ「履歴を公開しない(shareHistory == false)」になっていない場合に読み取り可能）
     match /users/{uid}/history/{entryId} {
-      allow read: if signedIn() && (request.auth.uid == uid
-        || (get(/databases/$(database)/documents/profiles/$(uid)).data.shareHistory == true
-          && isFriend(request.auth.uid, uid)));
+      allow read: if signedIn() && (
+        request.auth.uid == uid ||
+        (
+          isFriend(request.auth.uid, uid) &&
+          (
+            !exists(/databases/$(database)/documents/profiles/$(uid)) ||
+            get(/databases/$(database)/documents/profiles/$(uid)).data.get('shareHistory', true) != false
+          )
+        )
+      );
       allow create, update, delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Friendship is mirrored under both users/{uid}/friends/{friendUid} paths.
+    // フレンド関係（双方向ドキュメント）
     match /users/{uid}/friends/{friendUid} {
       allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
-      allow create: if signedIn()
-        && request.resource.data.uid == uid
-        && request.resource.data.friendUid == friendUid
-        && ((request.auth.uid == uid
-              && getAfter(/databases/$(database)/documents/friendRequests/$(uid)/requests/$(friendUid)).data.status == 'accepted')
-            || (request.auth.uid == friendUid
-              && getAfter(/databases/$(database)/documents/friendRequests/$(friendUid)/requests/$(uid)).data.status == 'accepted'));
+      allow create: if signedIn() &&
+        request.resource.data.uid == uid &&
+        request.resource.data.friendUid == friendUid &&
+        (
+          (request.auth.uid == uid && getAfter(/databases/$(database)/documents/friendRequests/$(uid)/requests/$(friendUid)).data.status == 'accepted') ||
+          (request.auth.uid == friendUid && getAfter(/databases/$(database)/documents/friendRequests/$(friendUid)/requests/$(uid)).data.status == 'accepted')
+        );
       allow update: if false;
       allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
     }
 
-    // A sender creates a request under the recipient; only the recipient can accept it.
+    // フレンド申請
     match /friendRequests/{recipientUid}/requests/{senderUid} {
       allow read: if signedIn() && (request.auth.uid == recipientUid || request.auth.uid == senderUid);
-      allow create: if signedIn()
-        && request.auth.uid == senderUid
-        && senderUid != recipientUid
-        && request.resource.data.senderId == senderUid
-        && request.resource.data.status == 'pending';
-      allow update: if signedIn()
-        && request.auth.uid == recipientUid
-        && resource.data.status == 'pending'
-        && request.resource.data.senderId == resource.data.senderId
-        && request.resource.data.status in ['accepted', 'rejected'];
+      allow create: if signedIn() &&
+        request.auth.uid == senderUid &&
+        senderUid != recipientUid &&
+        request.resource.data.senderId == senderUid &&
+        request.resource.data.status == 'pending';
+      allow update: if signedIn() &&
+        request.auth.uid == recipientUid &&
+        resource.data.status == 'pending' &&
+        request.resource.data.senderId == resource.data.senderId &&
+        request.resource.data.status in ['accepted', 'rejected'];
       allow delete: if signedIn() && (request.auth.uid == recipientUid || request.auth.uid == senderUid);
     }
   }
