@@ -2,26 +2,21 @@ import {
   doc,
   getDoc,
   collection,
-  getDocs,
-  query,
-  orderBy,
-  limit
+  getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {
   firestore,
   WEEKDAYS,
-  MIN_HISTORY_ELAPSED_MS,
   isValidWeeklyGoals,
   aggregateDailyMinutes,
   renderDailyChartHTML
 } from "./firebase-shared.js";
 
 (() => {
-  // フレンド一覧内の「履歴を見る」ボタン文言を「詳細を見る」へ自動置換
   function relabelFriendButtons() {
     const buttons = document.querySelectorAll("button, a");
     for (const btn of buttons) {
-      if (btn.textContent.trim() === "履歴を見る") {
+      if (btn.textContent.trim() === "履歴を見る" || btn.textContent.trim() === "詳細を見る") {
         btn.textContent = "詳細を見る";
       }
     }
@@ -31,7 +26,6 @@ import {
   observer.observe(document.body, { childList: true, subtree: true });
   relabelFriendButtons();
 
-  // モーダルUIの作成
   function getOrCreateModal() {
     let modal = document.getElementById("friendDetailModal");
     if (modal) return modal;
@@ -69,7 +63,6 @@ import {
     return modal;
   }
 
-  // フレンド詳細データの取得と描画
   window.openFriendDetail = async function (friendUid, friendName = "フレンド") {
     const modal = getOrCreateModal();
     const titleEl = modal.querySelector("#friendDetailTitle");
@@ -78,19 +71,11 @@ import {
     bodyEl.innerHTML = `<p style="color:#94a3b8;">データを読み込んでいます...</p>`;
     modal.style.display = "flex";
 
+    let weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));
+
     try {
-      // 1. 公開プロフィール（shareHistoryフラグ）と目標時間を並列取得
-      const [profileSnap, goalSnap] = await Promise.all([
-        getDoc(doc(firestore, "profiles", friendUid)),
-        getDoc(doc(firestore, "users", friendUid, "goals", "daily"))
-      ]);
-
-      const profileData = profileSnap.exists() ? profileSnap.data() : {};
-      // shareHistory が明示的に false の場合のみ非公開。未設定・true の場合は公開扱い
-      const isHistoryPublic = profileData.shareHistory !== false;
-
-      // 曜日別目標時間の組み立て
-      let weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));
+      // 目標時間を取得
+      const goalSnap = await getDoc(doc(firestore, "users", friendUid, "goals", "daily"));
       if (goalSnap.exists()) {
         const gData = goalSnap.data();
         if (isValidWeeklyGoals(gData.weeklyDetoxGoalMinutes)) {
@@ -99,44 +84,49 @@ import {
           weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, gData.dailyDetoxGoalMinutes]));
         }
       }
+    } catch (e) {
+      console.warn("目標時間の取得に失敗しました", e);
+    }
 
-      const goalsHtml = `
-        <div style="margin-bottom:16px; padding:12px; background:#0f172a; border:1px solid #334155; border-radius:10px;">
-          <div style="font-weight:600; margin-bottom:8px; color:#e2e8f0;">曜日ごとの目標時間</div>
-          <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; text-align:center;">
-            ${WEEKDAYS.map(
-              (day, idx) => `
-              <div style="background:#1e293b; padding:6px 2px; border-radius:6px;">
-                <div style="font-size:11px; color:#94a3b8;">${day}</div>
-                <div style="font-size:12px; font-weight:600; color:#38bdf8;">${weeklyGoals[idx]}分</div>
-              </div>
-            `
-            ).join("")}
-          </div>
+    const goalsHtml = `
+      <div style="margin-bottom:16px; padding:12px; background:#0f172a; border:1px solid #334155; border-radius:10px;">
+        <div style="font-weight:600; margin-bottom:8px; color:#e2e8f0;">曜日ごとの目標時間</div>
+        <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; text-align:center;">
+          ${WEEKDAYS.map(
+            (day, idx) => `
+            <div style="background:#1e293b; padding:6px 2px; border-radius:6px;">
+              <div style="font-size:11px; color:#94a3b8;">${day}</div>
+              <div style="font-size:12px; font-weight:600; color:#38bdf8;">${weeklyGoals[idx]}分</div>
+            </div>
+          `
+          ).join("")}
         </div>
-      `;
+      </div>
+    `;
 
-      // 履歴が非公開設定の場合（目標時間のみ表示）
+    try {
+      // 公開プロフィール（shareHistoryフラグ）を取得
+      const profileSnap = await getDoc(doc(firestore, "profiles", friendUid));
+      const profileData = profileSnap.exists() ? profileSnap.data() : {};
+      const isHistoryPublic = profileData.shareHistory !== false;
+
+      // 履歴が非公開設定の場合（目標時間のみを表示）
       if (!isHistoryPublic) {
         bodyEl.innerHTML = `
           ${goalsHtml}
           <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#94a3b8; text-align:center;">
-            このユーザーはアカウント設定で「履歴を公開しない」に設定しているため、履歴およびグラフは表示されません。
+            このユーザーはアカウント設定で「履歴を公開しない」に設定しているため、履歴およびグラフは表示されません（目標時間のみ表示しています）。
           </div>
         `;
         return;
       }
 
-      // 2. 履歴が公開されている場合、履歴を取得して1分以上のみ集計＆グラフ化
-      const historyQuery = query(
-        collection(firestore, "users", friendUid, "history"),
-        orderBy("finishedAt", "desc"),
-        limit(100)
-      );
-      const historySnap = await getDocs(historyQuery);
+      // 履歴データを取得（orderByを使わず全件取得してクライアント側でソート）
+      const historySnap = await getDocs(collection(firestore, "users", friendUid, "history"));
       const rawEntries = historySnap.docs.map(d => d.data());
-      const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);
+      rawEntries.sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
 
+      const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);
       const chartHtml = renderDailyChartHTML(dailySeries, weeklyGoals);
 
       const recentListHtml =
@@ -169,13 +159,16 @@ import {
       `;
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
+      // 万が一履歴の読み取り権限やエラーが発生した場合でも、目標時間だけは必ず表示する
       bodyEl.innerHTML = `
-        <p style="color:#f87171;">データの取得に失敗しました。通信状況やFirestoreのセキュリティルール設定を確認してください。</p>
+        ${goalsHtml}
+        <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#f87171; text-align:center;">
+          履歴データの読み込み権限がないか、非公開に設定されています（目標時間のみ表示しています）。
+        </div>
       `;
     }
   };
 
-  // 既存のフレンド一覧ボタンのクリックをフック（「詳細を見る」ボタンに data-friend-uid がある場合に自動起動）
   document.addEventListener("click", event => {
     const btn = event.target.closest("button, a");
     if (!btn) return;
