@@ -44,7 +44,7 @@
 
     const boot = `<script>
       (()=>{const key="detox-smartphone-bedtime-v1";function settings(){try{return JSON.parse(localStorage.getItem(key)||"null")}catch(_){return null}}function minutes(s){if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(s||""))return null;const[h,m]=s.split(":").map(Number);return h*60+m}function asleep(){const b=settings();if(!b||!b.enabled)return false;const a=minutes(b.bedtime),w=minutes(b.wakeTime),n=new Date(),now=n.getHours()*60+n.getMinutes();if(a===null||w===null||a===w)return false;return a<w?now>=a&&now<w:now>=a||now<w}const start=document.getElementById("startButton");if(start)start.addEventListener("click",event=>{if(asleep()){event.preventDefault();event.stopImmediatePropagation();const s=document.getElementById("status");if(s)s.textContent="就寝時間帯のため計測できません。起床時間以降に開始してください。"}},true);const guide=document.getElementById("installGuide"),button=document.getElementById("installAppButton"),close=document.getElementById("dismissInstallGuide"),help=document.getElementById("installHelp"),dismissed="detox-smartphone-install-guide-dismissed-v1";let installEvent;const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;const hide=()=>{if(guide)guide.hidden=true};try{if(localStorage.getItem(dismissed))hide()}catch(_){}if(installed())hide();if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&help)help.textContent="追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";if(close)close.addEventListener("click",()=>{try{localStorage.setItem(dismissed,"dismissed")}catch(_){}hide()});window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installEvent=event;if(button)button.hidden=false});if(button)button.addEventListener("click",async()=>{if(!installEvent)return;installEvent.prompt();await installEvent.userChoice;installEvent=null;button.hidden=true});window.addEventListener("appinstalled",hide);if("serviceWorker"in navigator)navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("オフライン用データを準備できませんでした。",error))})();
-    </scr` + `ipt><script type="module" src="./daily-goal.js"></scr` + `ipt><script type="module" src="./bedtime.js"></scr` + `ipt>`;
+    </scr` + `ipt><script type="module" src="./daily-goal.js"></scr` + `ipt><script type="module" src="./bedtime.js"></scr` + `ipt><script type="module" src="./friends-detail.js"></scr` + `ipt>`;
     html = html.replace(/<\/body\s*>/i, `${boot}</body>`);
     document.open(); document.write(html); document.close();
   } catch (error) {
@@ -58,3 +58,4 @@
 </script>
 </body>
 </html>
+```[cite: 2]
