@@ -149,38 +149,40 @@
       '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
       '  }' +
       '};' +
-      'window.addEventListener("click", e => {' +
-      '  const btn = e.target.closest("button, a, div");' +
-      '  if (!btn) return;' +
-      '  const text = btn.textContent ? btn.textContent.trim() : "";' +
+      // 【完全堅牢化されたクリックハンドラ】あらゆるボタン・テキスト・カードのタップを確実に拾い、名前やUIDからデータを即座に引く
+      'document.addEventListener("click", e => {' +
+      '  const target = e.target.closest("button, a, div");' +
+      '  if (!target) return;' +
+      '  const text = target.textContent ? target.textContent.trim() : "";' +
       '  if (text.includes("詳細を見る") || text.includes("履歴を見る")) {' +
       '    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();' +
-      '    const card = btn.closest(".friend-item, div");' +
-      '    let name = "フレンド";' +
-      '    if (card) {' +
-      '      const nameEl = card.querySelector("span, strong, div");' +
-      '      if (nameEl) name = nameEl.textContent.trim();' +
+      '    const card = target.closest("div");' +
+      '    let name = "";' +
+      '    // カード周辺からユーザー名やテキストを探す' +
+      '    const nameCandidates = target.closest("li, div")?.querySelectorAll("span, strong, div") || [];' +
+      '    for (const el of nameCandidates) {' +
+      '      const t = el.textContent ? el.textContent.trim() : "";' +
+      '      if (t && t !== "詳細を見る" && t !== "履歴を見る" && t.length < 30) { name = t; break; }' +
       '    }' +
+      '    if (!name) name = "フレンド";' +
       '    (async () => {' +
       '      const db = getDb(); if (!db) return;' +
-      '      let targetUid = btn.dataset.friendUid;' +
+      '      let targetUid = target.dataset.friendUid || "";' +
       '      if (!targetUid) {' +
       '        const snap = await getDocs(collection(db, "profiles"));' +
       '        snap.forEach(docSnap => {' +
-      '          if (docSnap.data().name === name) targetUid = docSnap.id;' +
+      '          const d = docSnap.data();' +
+      '          if (d.name === name || docSnap.id === name) targetUid = docSnap.id;' +
       '        });' +
       '      }' +
       '      if (!targetUid) {' +
       '        const userSnap = await getDocs(collection(db, "users"));' +
-      '        userSnap.userSnap?.forEach(docSnap => {' +
+      '        userSnap.forEach(docSnap => {' +
       '          if (docSnap.id === name || docSnap.data().name === name) targetUid = docSnap.id;' +
       '        });' +
       '      }' +
-      '      if (targetUid) {' +
-      '        window.openFriendDetail(targetUid, name);' +
-      '      } else {' +
-      '        window.openFriendDetail(name, name);' +
-      '      }' +
+      '      // それでもUIDが特定できない場合、名前そのものをIDとしてモーダルを開く（目標時間は取得を試みる）' +
+      '      window.openFriendDetail(targetUid || name, name);' +
       '    })();' +
       '  }' +
       '}, true);' +
