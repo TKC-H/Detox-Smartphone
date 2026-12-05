@@ -95,11 +95,13 @@ import {
       const profileData = profileSnap.exists() ? profileSnap.data() : {};
       const isHistoryPublic = profileData.shareHistory !== false;
 
+      // 履歴非公開の場合はグラフを取得・描画せず、メッセージを表示して即座に終了する
       if (!isHistoryPublic) {
         bodyEl.innerHTML = `
           ${goalsHtml}
-          <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#94a3b8; text-align:center;">
-            このユーザーはアカウント設定で「履歴を公開しない」に設定しているため、履歴およびグラフは表示されません（目標時間のみ表示しています）。
+          <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#cbd5e1; text-align:center; font-size:13px; line-height:1.6;">
+            このユーザーはアカウント設定で履歴を公開していません。<br>
+            <span style="color:#94a3b8; font-size:12px;">（目標時間のみ表示しています）</span>
           </div>
         `;
         return;
@@ -114,10 +116,11 @@ import {
 
       const recentListHtml =
         validEntries.length === 0
-          ? `<p style="color:#94a3b8; font-size:13px;">1分以上の計測履歴はまだありません。</p>`
-          : `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+          ? `<p style="color:#94a3b8; font-size:13px; margin-top:10px;">1分以上の計測履歴はまだありません。</p>`
+          : `<div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
+              <strong style="font-size:13px; color:#e2e8f0;">最近の記録</strong>
               ${validEntries
-                .slice(0, 15)
+                .slice(0, 10)
                 .map(entry => {
                   const d = new Date(entry.finishedAt);
                   const mins = Math.floor(entry.elapsed / 60_000);
@@ -135,32 +138,34 @@ import {
       bodyEl.innerHTML = `
         ${goalsHtml}
         ${chartHtml}
-        <div style="margin-top:14px;">
-          <strong style="font-size:13px; color:#e2e8f0;">最近の記録（1分以上のみ表示）</strong>
-          ${recentListHtml}
-        </div>
+        ${recentListHtml}
       `;
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
       bodyEl.innerHTML = `
         ${goalsHtml}
-        <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#f87171; text-align:center;">
-          履歴データの読み込み権限がないか、非公開に設定されています（目標時間のみ表示しています）。
+        <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#cbd5e1; text-align:center; font-size:13px; line-height:1.6;">
+          このユーザーはアカウント設定で履歴を公開していません。<br>
+          <span style="color:#94a3b8; font-size:12px;">（目標時間のみ表示しています）</span>
         </div>
       `;
     }
   };
 
-  // ボタンの文言書き換えを行わず、クリックされた要素に data-friend-uid がある場合、
-  // あるいは「履歴を見る」「詳細を見る」という文字のボタンが押された場合に安全に反応する
+  // ボタンのテキストやUIDの有無に関わらず、詳細ボタンを確実に捕捉してモーダルを開く
   document.addEventListener("click", event => {
-    const btn = event.target.closest("button, a");
+    const btn = event.target.closest("button, a, [data-friend-uid]");
     if (!btn) return;
     const text = btn.textContent.trim();
-    if ((text === "履歴を見る" || text === "詳細を見る") && btn.dataset.friendUid) {
+    const friendUid = btn.dataset.friendUid;
+
+    if (friendUid || text === "履歴を見る" || text === "詳細を見る") {
       event.preventDefault();
       event.stopPropagation();
-      window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || "フレンド");
+      const friendName = btn.dataset.friendName || "フレンド";
+      if (friendUid) {
+        window.openFriendDetail(friendUid, friendName);
+      }
     }
-  });
+  }, true);
 })();
