@@ -130,26 +130,55 @@
       '    }' +
       '    const historySnap = await getDocs(collection(db, "users", friendUid, "history"));' +
       '    const rawEntries = historySnap.docs.map(d => d.data()).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));' +
-      '    const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);' +
+      '    const { dailySeries } = aggregateDailyMinutes(rawEntries, 7);' +
       '    const chartHtml = renderDailyChartHTML(dailySeries, weeklyGoals);' +
-      '    const recentListHtml = validEntries.length === 0 ? "<p style=\\"color:#94a3b8;font-size:13px;\\">1分以上の計測履歴はまだありません。</p>" : "<div style=\\"display:flex;flex-direction:column;gap:6px;margin-top:8px;\\">" +' +
-      '      validEntries.slice(0, 15).map(entry => { const d = new Date(entry.finishedAt), mins = Math.floor(entry.elapsed / 60000); return "<div style=\\"display:flex;justify-content:space-between;padding:8px 10px;background:#0f172a;border-radius:8px;font-size:13px;\\"><span style=\\"color:#cbd5e1;\\">" + (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0") + "</span><strong style=\\"color:#4ade80;\\">" + mins + " 分</strong></div>"; }).join("") + "</div>";' +
-      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml + "<div style=\\"margin-top:14px;\\"><strong style=\\"font-size:13px;color:#e2e8f0;\\">最近の記録</strong>" + recentListHtml + "</div>";' +
+      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml;' +
       '  } catch (error) {' +
       '    console.error("履歴取得エラー", error);' +
       '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#f87171;text-align:center;\\">履歴データの読み込み権限がないか、非公開です（目標時間のみ表示）。</div>";' +
       '  }' +
       '};' +
+      // 元の「履歴を見る」ボタン等のクリックイベントを完全にブロックし、独自モーダルを強制起動する
       'document.addEventListener("click", e => {' +
       '  const btn = e.target.closest("button, a");' +
       '  if (!btn) return;' +
       '  const text = btn.textContent.trim();' +
-      '  if ((text === "履歴を見る" || text === "詳細を見る") && btn.dataset.friendUid) {' +
-      '    e.preventDefault(); e.stopPropagation();' +
-      '    window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || "フレンド");' +
+      '  if (text === "履歴を見る" || text === "詳細を見る") {' +
+      '    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();' +
+      '    const friendItem = btn.closest(".friend-item, [class*=\\"friend\\"]") || btn.parentElement;' +
+      '    let uid = btn.dataset.friendUid, name = btn.dataset.friendName;' +
+      '    if (!uid) {' +
+      '      const allDivs = document.querySelectorAll("div, span, p");' +
+      '      for (const d of allDivs) {' +
+      '        if (d.textContent && (d.textContent.includes("さん") || d.textContent.length < 30) && !d.querySelector("button")) {' +
+      '          // 簡易的にDOMから名前やUIDを推定または取得' +
+      '        }' +
+      '      }' +
+      '    }' +
+      '    // data属性がもし元アプリで設定されていない場合のフォールバックとして、親要素やテキストから名前を探索' +
+      '    if (!name) {' +
+      '      const card = btn.closest("div");' +
+      '      const nameEl = card ? card.querySelector("span, div, strong") : null;' +
+      '      name = nameEl ? nameEl.textContent.trim() : "フレンド";' +
+      '    }' +
+      '    if (btn.dataset.friendUid) {' +
+      '      window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || name);' +
+      '    } else {' +
+      '      //もし元アプリのデータ構造に uid が直接紐づいていない場合の対策として、Firestoreの profiles から名前で検索するフォールバック' +
+      '      (async () => {' +
+      '        const db = getDb(); if (!db) return;' +
+      '        const snap = await getDocs(collection(db, "profiles"));' +
+      '        let targetUid = null;' +
+      '        snap.forEach(docSnap => {' +
+      '          if (docSnap.data().name === name) targetUid = docSnap.id;' +
+      '        });' +
+      '        if (targetUid) window.openFriendDetail(targetUid, name);' +
+      '        else alert("フレンドのUIDを取得できませんでした。");' +
+      '      })();' +
+      '    }' +
       '  }' +
-      '});' +
-      'setInterval(() => { document.querySelectorAll("button, a").forEach(el => { if (el.textContent.trim() === "履歴を見る") el.textContent = "詳細を見る"; }); }, 500);' +
+      '}, true);' +
+      'setInterval(() => { document.querySelectorAll("button, a").forEach(el => { if (el.textContent.trim() === "履歴を見る") el.textContent = "詳細を見る"; }); }, 300);' +
       sClose;
 
     html = html.replace(/<\/body\s*>/i, bootScript + moduleScripts + '</body>');
