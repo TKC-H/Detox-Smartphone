@@ -24,7 +24,6 @@ service cloud.firestore {
       );
     }
 
-    // 公開プロフィール（認証済みユーザーなら検索可能）
     match /profiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() &&
@@ -37,12 +36,10 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // 非公開設定（本人のみ）
     match /users/{uid}/profile/{profileId} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
-    // 目標時間（本人および承認済みフレンドが読み取り可能、履歴非公開設定でも目標時間は閲覧可能）
     match /users/{uid}/goals/{goalId} {
       allow read: if signedIn() && (request.auth.uid == uid || isFriend(request.auth.uid, uid));
       allow create, update: if signedIn() &&
@@ -54,7 +51,6 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // 計測履歴（本人、またはフレンドかつ「履歴を公開しない(shareHistory == false)」になっていない場合に読み取り可能）
     match /users/{uid}/history/{entryId} {
       allow read: if signedIn() && (
         request.auth.uid == uid ||
@@ -69,7 +65,6 @@ service cloud.firestore {
       allow create, update, delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // フレンド関係（双方向ドキュメント）
     match /users/{uid}/friends/{friendUid} {
       allow read: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
       allow create: if signedIn() &&
@@ -83,7 +78,6 @@ service cloud.firestore {
       allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
     }
 
-    // フレンド申請
     match /friendRequests/{recipientUid}/requests/{senderUid} {
       allow read: if signedIn() && (request.auth.uid == recipientUid || request.auth.uid == senderUid);
       allow create: if signedIn() &&
