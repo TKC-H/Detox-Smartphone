@@ -76,7 +76,6 @@
       '  }' +
       '  return { validEntries, dailySeries };' +
       '}' +
-      // 上部に余白を持たせ、破線（目標ライン）が100%位置で枠外に切れないように補正
       'function renderDailyChartHTML(dailySeries, weeklyGoals) {' +
       '  const rawMax = Math.max(60, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));' +
       '  const maxMinutes = Math.ceil(rawMax * 1.15);' +
@@ -96,7 +95,6 @@
       '    "<div style=\\"display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:#e2e8f0;\\"><strong>直近7日間のデトックス推移</strong><span style=\\"font-size:11px;color:#f59e0b;\\">--- 破線: 目標</span></div>" +' +
       '    "<div style=\\"display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding-top:8px;\\">" + barsHtml + "</div></div>";' +
       '}' +
-      // 自分の「計測履歴」画面のグラフでも破線が100%位置に張り付いて消える現象を自動補正する
       'function fixOwnChartGoalLines() {' +
       '  document.querySelectorAll("div").forEach(el => {' +
       '    const bt = el.style && el.style.borderTop;' +
@@ -138,7 +136,7 @@
       '    const profileSnap = await getDoc(doc(db, "profiles", friendUid));' +
       '    const profileData = profileSnap.exists() ? profileSnap.data() : {};' +
       '    if (profileData.shareHistory === false) {' +
-      '      document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#94a3b8;text-align:center;\\">このユーザーはアカウント設定で「履歴を公開しない」に設定しているため、履歴およびグラフは表示されません（目標時間のみ表示しています）。</div>";' +
+      '      document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
       '      return;' +
       '    }' +
       '    const historySnap = await getDocs(collection(db, "users", friendUid, "history"));' +
@@ -148,7 +146,7 @@
       '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml;' +
       '  } catch (error) {' +
       '    console.error("履歴取得エラー", error);' +
-      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#f87171;text-align:center;\\">履歴データの読み込み権限がないか、非公開です（目標時間のみ表示）。</div>";' +
+      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
       '  }' +
       '};' +
       'window.addEventListener("click", e => {' +
@@ -163,20 +161,27 @@
       '      const nameEl = card.querySelector("span, strong, div");' +
       '      if (nameEl) name = nameEl.textContent.trim();' +
       '    }' +
-      '    if (btn.dataset.friendUid) {' +
-      '      window.openFriendDetail(btn.dataset.friendUid, btn.dataset.friendName || name);' +
-      '    } else {' +
-      '      (async () => {' +
-      '        const db = getDb(); if (!db) return;' +
+      '    (async () => {' +
+      '      const db = getDb(); if (!db) return;' +
+      '      let targetUid = btn.dataset.friendUid;' +
+      '      if (!targetUid) {' +
       '        const snap = await getDocs(collection(db, "profiles"));' +
-      '        let targetUid = null;' +
       '        snap.forEach(docSnap => {' +
       '          if (docSnap.data().name === name) targetUid = docSnap.id;' +
       '        });' +
-      '        if (targetUid) window.openFriendDetail(targetUid, name);' +
-      '        else alert("フレンドのUIDを取得できませんでした。");' +
-      '      })();' +
-      '    }' +
+      '      }' +
+      '      if (!targetUid) {' +
+      '        const userSnap = await getDocs(collection(db, "users"));' +
+      '        userSnap.forEach(docSnap => {' +
+      '          if (docSnap.id === name || docSnap.data().name === name) targetUid = docSnap.id;' +
+      '        });' +
+      '      }' +
+      '      if (targetUid) {' +
+      '        window.openFriendDetail(targetUid, name);' +
+      '      } else {' +
+      '        alert("フレンドのUIDを取得できませんでした (" + name + ")");' +
+      '      }' +
+      '    })();' +
       '  }' +
       '}, true);' +
       'new MutationObserver(() => {' +
