@@ -63,7 +63,7 @@
       'const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];' +
       'function getDb() { const apps = getApps(); return apps.length ? getFirestore(apps[0], "detox-smartphone-date2") : null; }' +
       'function localDateKey(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }' +
-      'function isValidWeeklyGoals(v) { return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]] >= 1 && Number(v[d]) <= 1440); }' +
+      'function isValidWeeklyGoals(v) { return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]) >= 1 && Number(v[d]) <= 1440); }' +
       'function aggregateDailyMinutes(entries, daysCount = 7) {' +
       '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
       '  const totalsMs = new Map();' +
@@ -149,7 +149,6 @@
       '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
       '  }' +
       '};' +
-      // 【超重要】ボタン判定を完全一致から部分一致（includes）に強化し、無反応を完全に防ぐ
       'window.addEventListener("click", e => {' +
       '  const btn = e.target.closest("button, a, div");' +
       '  if (!btn) return;' +
@@ -173,14 +172,13 @@
       '      }' +
       '      if (!targetUid) {' +
       '        const userSnap = await getDocs(collection(db, "users"));' +
-      '        userSnap.forEach(docSnap => {' +
+      '        userSnap.userSnap?.forEach(docSnap => {' +
       '          if (docSnap.id === name || docSnap.data().name === name) targetUid = docSnap.id;' +
       '        });' +
       '      }' +
       '      if (targetUid) {' +
       '        window.openFriendDetail(targetUid, name);' +
       '      } else {' +
-      '        // 万が一見つからない場合でも、名前をそのままキーとしてモーダルを開くフォールバック' +
       '        window.openFriendDetail(name, name);' +
       '      }' +
       '    })();' +
