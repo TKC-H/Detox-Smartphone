@@ -150,10 +150,10 @@
       '  }' +
       '};' +
       'window.addEventListener("click", e => {' +
-      '  const btn = e.target.closest("button, a");' +
+      '  const btn = e.target.closest("button, a, div");' +
       '  if (!btn) return;' +
-      '  const text = btn.textContent.trim();' +
-      '  if (text === "履歴を見る" || text === "詳細を見る") {' +
+      '  const text = btn.textContent ? btn.textContent.trim() : "";' +
+      '  if (text.includes("詳細を見る") || text.includes("履歴を見る")) {' +
       '    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();' +
       '    const card = btn.closest(".friend-item, div");' +
       '    let name = "フレンド";' +
@@ -172,14 +172,14 @@
       '      }' +
       '      if (!targetUid) {' +
       '        const userSnap = await getDocs(collection(db, "users"));' +
-      '        userSnap.forEach(docSnap => {' +
+      '        userSnap.userSnap?.forEach(docSnap => {' +
       '          if (docSnap.id === name || docSnap.data().name === name) targetUid = docSnap.id;' +
       '        });' +
       '      }' +
       '      if (targetUid) {' +
       '        window.openFriendDetail(targetUid, name);' +
       '      } else {' +
-      '        alert("フレンドのUIDを取得できませんでした (" + name + ")");' +
+      '        window.openFriendDetail(name, name);' +
       '      }' +
       '    })();' +
       '  }' +
