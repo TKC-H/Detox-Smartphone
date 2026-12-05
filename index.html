@@ -133,9 +133,24 @@
       '  const goalsHtml = "<div style=\\"margin-bottom:16px;padding:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;\\"><div style=\\"font-weight:600;margin-bottom:8px;color:#e2e8f0;\\">曜日ごとの目標時間</div><div style=\\"display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;\\">" +' +
       '    WEEKDAYS.map((day, idx) => "<div style=\\"background:#1e293b;padding:6px 2px;border-radius:6px;\\"><div style=\\"font-size:11px;color:#94a3b8;\\">" + day + "</div><div style=\\"font-size:12px;font-weight:600;color:#38bdf8;\\">" + weeklyGoals[idx] + "分</div></div>").join("") + "</div></div>";' +
       '  try {' +
-      '    const profileSnap = await getDoc(doc(db, "profiles", friendUid));' +
-      '    const profileData = profileSnap.exists() ? profileSnap.data() : {};' +
-      '    if (profileData.shareHistory === false) {' +
+      '    let isPrivate = false;' +
+      '    try {' +
+      '      const profileSnap = await getDoc(doc(db, "profiles", friendUid));' +
+      '      if (profileSnap.exists()) {' +
+      '        const pData = profileSnap.data();' +
+      '        if (pData.shareHistory === false || pData.isHistoryPublic === false) isPrivate = true;' +
+      '      }' +
+      '    } catch(_) {}' +
+      '    if (!isPrivate) {' +
+      '      try {' +
+      '        const userSettingSnap = await getDoc(doc(db, "users", friendUid, "profile", "settings"));' +
+      '        if (userSettingSnap.exists()) {' +
+      '          const uData = userSettingSnap.data();' +
+      '          if (uData.shareHistory === false || uData.isHistoryPublic === false) isPrivate = true;' +
+      '        }' +
+      '      } catch(_) {}' +
+      '    }' +
+      '    if (isPrivate) {' +
       '      document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
       '      return;' +
       '    }' +
@@ -159,16 +174,16 @@
       '  }' +
       '};' +
       'window.addEventListener("click", e => {' +
-      '  const btn = e.target.closest("button, a, [data-friend-uid]");' +
+      '  const btn = e.target.closest("button, a, [data-friend-uid], [onclick]");' +
       '  if (!btn) return;' +
-      '  const text = btn.textContent.trim();' +
-      '  const friendUid = btn.dataset.friendUid;' +
-      '  if (friendUid || text === "履歴を見る" || text === "詳細を見る") {' +
+      '  const text = btn.textContent ? btn.textContent.trim() : "";' +
+      '  const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");' +
+      '  if (friendUid || text.includes("履歴を見る") || text.includes("詳細を見る")) {' +
       '    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();' +
-      '    const card = btn.closest(".friend-item, div");' +
-      '    let name = btn.dataset.friendName || "フレンド";' +
+      '    const card = btn.closest(".friend-item, div, li");' +
+      '    let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";' +
       '    if (name === "フレンド" && card) {' +
-      '      const nameEl = card.querySelector("span, strong, div");' +
+      '      const nameEl = card.querySelector("span, strong, div, h4");' +
       '      if (nameEl) name = nameEl.textContent.trim();' +
       '    }' +
       '    (async () => {' +
@@ -189,7 +204,7 @@
       '      if (targetUid) {' +
       '        window.openFriendDetail(targetUid, name);' +
       '      } else {' +
-      '        alert("フレンドのUIDを取得できませんでした (" + name + ")");' +
+      '        window.openFriendDetail(name, name);' +
       '      }' +
       '    })();' +
       '  }' +
@@ -221,3 +236,4 @@
 </script>
 </body>
 </html>
+```[cite: 5]
