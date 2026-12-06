@@ -60,10 +60,13 @@
     #settingsScreen .settings-card input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #38bdf8; flex-shrink: 0; }
     #settingsScreen .settings-card button { margin-top: 14px; }
 
-    /* グラフの破線目標ラインの見切れ・非表示防止 */
+    /* グラフの破線目標ラインが絶対に見切れないための安全設計 */
     .daily-chart-box div[style*="border-top"] {
-      max-height: 100%;
-      box-sizing: border-box;
+      position: absolute !important;
+      left: 0 !important;
+      right: 0 !important;
+      box-sizing: border-box !important;
+      z-index: 5 !important;
     }
 
     #friendDetailModal { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -116,10 +119,6 @@
       </div>
       <div class="card" id="myDailyChartContainer">
         <!-- グラフがここに挿入されます -->
-      </div>
-      <div class="card">
-        <h3>履歴一覧</h3>
-        <div id="historyList"></div>
       </div>
     </section>
 
@@ -481,6 +480,19 @@
       return remaining;
     }
 
+    window.updateStreakUI = function() {
+      const countEl = document.getElementById("streakCount");
+      let history = [];
+      try {
+        history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || "[]");
+      } catch (_) {}
+      const goals = readWeeklyGoals();
+      if (countEl) {
+        countEl.textContent = calculateStreak(history, goals);
+      }
+      goalsFromHistory(history);
+    };
+
     window.addEventListener("storage", updateStreakUI);
     setTimeout(updateStreakUI, 300);
 
@@ -559,8 +571,6 @@
 
       // グラフの描画
       renderMyChart(entries, weeklyGoals);
-      // 履歴一覧の描画
-      renderHistoryList(entries);
       updateStreakUI();
     }
 
@@ -624,12 +634,13 @@
       }
 
       const rawMax = Math.max(60, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));
-      const maxMinutes = Math.ceil(rawMax * 1.15);
+      // マージンを十分に持たせることで100%に張り付かず、必ずバーの中に破線が収まるようにする
+      const maxMinutes = Math.ceil(rawMax * 1.3);
 
       const barsHtml = dailySeries.map(item => {
         const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
         const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));
-        const goalPct = Math.min(95, Math.max(2, Math.round((goal / maxMinutes) * 100)));
+        const goalPct = Math.min(88, Math.max(2, Math.round((goal / maxMinutes) * 100)));
         const achieved = item.minutes >= goal;
         return `
           <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:36px;">
@@ -654,27 +665,6 @@
           </div>
         </div>
       `;
-    }
-
-    function renderHistoryList(entries) {
-      const listEl = document.getElementById("historyList");
-      if (!listEl) return;
-      const valid = entries.filter(e => e.finishedAt && e.elapsed >= 60000);
-      if (valid.length === 0) {
-        listEl.innerHTML = "<p style='color:#94a3b8; font-size:0.85rem;'>1分以上の計測履歴はありません。</p>";
-        return;
-      }
-      listEl.innerHTML = valid.slice(0, 20).map(e => {
-        const dt = new Date(e.finishedAt);
-        const dateStr = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
-        const mins = Math.floor(e.elapsed / 60000);
-        return `
-          <div style="display:flex; justify-content:space-between; padding:8px 10px; background:#0f172a; border-radius:8px; margin-top:6px; font-size:0.85rem;">
-            <span style="color:#cbd5e1;">${dateStr}</span>
-            <strong style="color:#4ade80;">${mins} 分</strong>
-          </div>
-        `;
-      }).join("");
     }
 
     const prevMonthBtn = document.getElementById("prevMonthBtn");
