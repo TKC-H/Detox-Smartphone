@@ -2,32 +2,34 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#101827">
   <title>プロフィール設定 | デトックスマホ</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101827; color: #f8fafc; }
     * { box-sizing: border-box; }
-    body { min-height: 100vh; min-height: 100dvh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at top, #1d4560, #101827 60%); }
-    main { width: min(100%, 480px); padding: 28px; border: 1px solid #334155; border-radius: 20px; background: rgba(15, 23, 42, .92); box-shadow: 0 20px 60px #0005; }
-    h1 { margin: 0; text-align: center; font-size: 1.5rem; }
-    .intro, .help { color: #cbd5e1; line-height: 1.7; }
-    .intro { text-align: center; }
-    form { display: grid; gap: 16px; margin-top: 24px; }
-    label { display: grid; gap: 8px; color: #e2e8f0; font-weight: 650; }
-    input[type="text"], textarea { width: 100%; padding: 12px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; color: #f8fafc; font: inherit; }
-    textarea { min-height: 100px; resize: vertical; }
-    .avatar-row { display: flex; align-items: center; gap: 16px; }
-    #avatarPreview { width: 76px; height: 76px; border: 1px solid #475569; border-radius: 50%; background: #1e293b; object-fit: cover; }
-    input[type="file"] { max-width: 100%; color: #cbd5e1; }
-    button, .continue { display: grid; place-items: center; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    html, body { width: 100%; max-width: 100%; overflow-x: hidden; margin: 0; padding: 0; }
+    body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(circle at top, #1d4560, #101827 60%); }
+    main { width: 100%; max-width: 440px; padding: 22px 18px; border: 1px solid #334155; border-radius: 20px; background: rgba(15, 23, 42, .95); box-shadow: 0 20px 60px #0005; }
+    h1 { margin: 0 0 8px; text-align: center; font-size: 1.35rem; }
+    .intro { color: #cbd5e1; line-height: 1.6; font-size: 0.88rem; text-align: center; margin: 0; }
+    form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; width: 100%; }
+    label { display: flex; flex-direction: column; gap: 6px; color: #e2e8f0; font-weight: 650; font-size: 0.9rem; width: 100%; }
+    input[type="text"], textarea { width: 100%; padding: 11px 12px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; color: #f8fafc; font: inherit; font-size: 0.95rem; }
+    textarea { min-height: 84px; resize: vertical; }
+    .avatar-row { display: flex; align-items: center; gap: 12px; width: 100%; }
+    #avatarPreview { width: 64px; height: 64px; flex-shrink: 0; border: 1px solid #475569; border-radius: 50%; background: #1e293b; object-fit: cover; }
+    input[type="file"] { flex: 1; min-width: 0; width: 100%; color: #cbd5e1; font-size: 0.82rem; }
+    .checkbox-label { flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+    .checkbox-label input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #38bdf8; flex-shrink: 0; }
+    button, .continue { display: grid; place-items: center; width: 100%; min-height: 48px; padding: 12px 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; font-size: 0.95rem; text-decoration: none; cursor: pointer; }
     button { background: #38bdf8; color: #082f49; }
-    button.google { margin-top: 12px; background: #f8fafc; color: #1e293b; }
+    button.google { margin-top: 10px; background: #f8fafc; color: #1e293b; }
     .continue { margin-top: 10px; background: #334155; color: #f8fafc; }
     button:disabled { opacity: .6; cursor: wait; }
     button:focus-visible, .continue:focus-visible { outline: 3px solid white; outline-offset: 3px; }
-    #message { min-height: 1.5em; margin: 16px 0 0; color: #cbd5e1; font-size: .9rem; line-height: 1.5; }
-    .sync-status { margin: 8px 0 0; padding: 10px 12px; border: 2px solid transparent; border-radius: 10px; color: #94a3b8; font-size: .85rem; line-height: 1.5; transition: border-color .2s ease, color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+    #message { min-height: 1.4em; margin: 12px 0 0; color: #cbd5e1; font-size: .85rem; line-height: 1.5; text-align: center; }
+    .sync-status { margin: 12px 0 0; padding: 10px 12px; border: 2px solid transparent; border-radius: 10px; color: #94a3b8; font-size: .82rem; line-height: 1.5; transition: all .2s ease; }
     .sync-status.is-complete { border-color: #22c55e; background: rgba(20, 83, 45, .28); color: #bbf7d0; }
     .sync-status.is-synced { border-color: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .22), inset 0 0 8px rgba(74, 222, 128, .08); }
     [hidden] { display: none !important; }
@@ -50,11 +52,15 @@
       <label for="bio">自己紹介
         <textarea id="bio" maxlength="240" placeholder="ひとこと自己紹介（任意）"></textarea>
       </label>
+      <label class="checkbox-label" for="hideHistoryCheckbox">
+        <input id="hideHistoryCheckbox" type="checkbox">
+        <span>他人に履歴を公開しない</span>
+      </label>
       <button id="saveButton" type="submit">プロフィールを保存してアプリへ</button>
     </form>
     <p id="syncStatus" class="sync-status" role="status" aria-live="polite">プロフィールはこの端末に保存されます。</p>
     <button id="connectButton" class="google" type="button">Googleと連携して同期する</button>
-    <a class="continue" href="index.html">連携せずにアプリへ進む</a>
+    <a id="continueWithoutLogin" class="continue" href="index.html">連携せずにアプリへ進む</a>
     <p id="message" role="status" aria-live="polite"></p>
   </main>
   <script type="module">
@@ -75,10 +81,12 @@
     const form = document.getElementById("profileForm");
     const nameInput = document.getElementById("displayName");
     const bioInput = document.getElementById("bio");
+    const hideHistoryCheckbox = document.getElementById("hideHistoryCheckbox");
     const avatarFile = document.getElementById("avatarFile");
     const avatarPreview = document.getElementById("avatarPreview");
     const saveButton = document.getElementById("saveButton");
     const connectButton = document.getElementById("connectButton");
+    const continueWithoutLogin = document.getElementById("continueWithoutLogin");
     const syncStatus = document.getElementById("syncStatus");
     const message = document.getElementById("message");
     let auth = null;
@@ -96,12 +104,20 @@
     function loadLocalProfile() {
       try {
         const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
-        if (!profile) return;
+        if (!profile) {
+          avatarPreview.src = fallbackAvatar;
+          hideHistoryCheckbox.checked = false;
+          return;
+        }
         nameInput.value = profile.name || "";
         bioInput.value = profile.bio || "";
         photoData = profile.photo || "";
         avatarPreview.src = photoData || fallbackAvatar;
-      } catch (_) { avatarPreview.src = fallbackAvatar; }
+        hideHistoryCheckbox.checked = profile.shareHistory === false;
+      } catch (_) {
+        avatarPreview.src = fallbackAvatar;
+        hideHistoryCheckbox.checked = false;
+      }
     }
     loadLocalProfile();
 
@@ -142,20 +158,32 @@
       }, "detox-smartphone-date2");
       onAuthStateChanged(auth, async user => {
         currentUser = user;
-        connectButton.hidden = Boolean(user);
+        const isLoggedIn = Boolean(user);
+        connectButton.hidden = isLoggedIn;
+        if (continueWithoutLogin) continueWithoutLogin.hidden = isLoggedIn;
+
         if (!user) {
           setSyncStatus("プロフィールはこの端末に保存されます。Google連携するとクラウドにも同期されます。");
           return;
         }
         setSyncStatus(`${user.displayName || user.email || "Googleアカウント"} で接続中。プロフィールを同期しています…`);
         try {
-          const profileSnapshot = await getDoc(doc(db, "users", user.uid, "profile", "settings"));
+          const [profileSnapshot, publicSnapshot] = await Promise.all([
+            getDoc(doc(db, "users", user.uid, "profile", "settings")),
+            getDoc(doc(db, "profiles", user.uid))
+          ]);
           const cloudProfile = profileSnapshot.exists() ? profileSnapshot.data() : {};
+          const publicProfile = publicSnapshot.exists() ? publicSnapshot.data() : {};
           const localProfile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
-          nameInput.value = cloudProfile.name || localProfile.name || user.displayName || "";
+          
+          nameInput.value = cloudProfile.name || publicProfile.name || localProfile.name || user.displayName || "";
           bioInput.value = cloudProfile.bio || localProfile.bio || "";
-          photoData = cloudProfile.photo || localProfile.photo || user.photoURL || "";
+          photoData = cloudProfile.photo || publicProfile.photo || localProfile.photo || user.photoURL || "";
           avatarPreview.src = photoData || fallbackAvatar;
+          
+          const isPrivate = cloudProfile.shareHistory === false || publicProfile.shareHistory === false;
+          hideHistoryCheckbox.checked = isPrivate;
+
           setSyncStatus("Google連携が完了しました。プロフィールは保存するとクラウドに同期されます。", true, true);
         } catch (error) {
           console.error("プロフィールを読み込めませんでした。", error);
@@ -187,7 +215,14 @@
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
-      const profile = { name: nameInput.value.trim(), bio: bioInput.value.trim(), photo: photoData, updatedAt: Date.now() };
+      const shareHistory = !hideHistoryCheckbox.checked;
+      const profile = {
+        name: nameInput.value.trim(),
+        bio: bioInput.value.trim(),
+        photo: photoData,
+        shareHistory: shareHistory,
+        updatedAt: Date.now()
+      };
       if (!profile.name) {
         message.textContent = "名前を入力してください。";
         nameInput.focus();
@@ -199,7 +234,16 @@
       try {
         localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
         if (currentUser && db) {
-          await setDoc(doc(db, "users", currentUser.uid, "profile", "settings"), profile, { merge: true });
+          await Promise.all([
+            setDoc(doc(db, "users", currentUser.uid, "profile", "settings"), profile, { merge: true }),
+            setDoc(doc(db, "profiles", currentUser.uid), {
+              name: profile.name,
+              photo: profile.photo,
+              bio: profile.bio,
+              shareHistory: shareHistory,
+              updatedAt: profile.updatedAt
+            }, { merge: true })
+          ]);
           setSyncStatus("プロフィールのクラウド同期が完了しました。端末とGoogleアカウントに保存されています。", true, true);
         } else {
           setSyncStatus("プロフィールの保存が完了しました。この端末に保存されています。", true);
@@ -215,14 +259,18 @@
       }
     });
 
-    document.querySelector(".continue").addEventListener("click", event => {
-      const profile = { name: nameInput.value.trim(), bio: bioInput.value.trim(), photo: photoData, updatedAt: Date.now() };
-      if (profile.name) {
-        try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
-        catch (error) { console.warn("プロフィールを端末に保存できませんでした。", error); }
-      }
-    });
+    if (continueWithoutLogin) {
+      continueWithoutLogin.addEventListener("click", () => {
+        const shareHistory = !hideHistoryCheckbox.checked;
+        const profile = { name: nameInput.value.trim(), bio: bioInput.value.trim(), photo: photoData, shareHistory, updatedAt: Date.now() };
+        if (profile.name) {
+          try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
+          catch (error) { console.warn("プロフィールを端末に保存できませんでした。", error); }
+        }
+      });
+    }
     avatarPreview.src = avatarPreview.src || fallbackAvatar;
   </script>
 </body>
+</html>
 </html>
