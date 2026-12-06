@@ -126,11 +126,9 @@ import {
 
       const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);
       
-      // 目標ラインが確実に見切れないよう最大値に余裕を持たせる（最小高さを180分以上に確保）
       const rawMax = Math.max(120, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));
       const maxMinutes = Math.max(180, Math.ceil(rawMax * 1.6));
 
-      // グラフのバーHTML（目標線が上端をはみ出さないようbottom位置を安全値に丸める）
       const friendBarsHtml = dailySeries.map(item => {
         const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
         const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));
@@ -160,33 +158,9 @@ import {
         </div>
       `;
 
-      const recentListHtml =
-        validEntries.length === 0
-          ? `<p style="color:#94a3b8; font-size:13px; margin-top:10px;">1分以上の計測履歴はまだありません。</p>`
-          : `<div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
-              ${validEntries
-                .slice(0, 15)
-                .map(entry => {
-                  const d = new Date(entry.finishedAt);
-                  const mins = Math.floor(entry.elapsed / 60_000);
-                  const dateStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-                  return `
-                    <div style="display:flex; justify-content:space-between; padding:8px 10px; background:#0f172a; border-radius:8px; font-size:13px; border:1px solid #334155;">
-                      <span style="color:#cbd5e1;">${dateStr}</span>
-                      <strong style="color:#4ade80;">${mins} 分</strong>
-                    </div>
-                  `;
-                })
-                .join("")}
-            </div>`;
-
       bodyEl.innerHTML = `
         ${goalsHtml}
         ${chartHtml}
-        <div style="margin-top:16px;">
-          <strong style="font-size:13px; color:#e2e8f0;">最近の記録（1分以上のみ表示）</strong>
-          ${recentListHtml}
-        </div>
       `;
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
@@ -199,11 +173,11 @@ import {
     }
   };
 
-  // 確実にクリックイベントを捕捉（ドキュメント全体での委譲リスナー）
+  // 確実にクリックイベントを捕捉するデリゲーション
   if (!window._friendDetailListenerAdded) {
     window._friendDetailListenerAdded = true;
     document.addEventListener("click", event => {
-      const btn = event.target.closest("button");
+      const btn = event.target.closest("button, [data-friend-uid]");
       if (!btn) return;
 
       const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
@@ -231,5 +205,4 @@ import {
       }
     }, true);
   }
-})(); 
 })();
