@@ -8,8 +8,7 @@ import {
   firestore,
   WEEKDAYS,
   isValidWeeklyGoals,
-  aggregateDailyMinutes,
-  renderDailyChartHTML
+  aggregateDailyMinutes
 } from "./firebase-shared.js";
 
 (() => {
@@ -26,7 +25,7 @@ import {
       background: "rgba(0, 0, 0, 0.75)",
       display: "flex",
       alignItems: "center",
-      justifyContent: "center",
+      justify-content: "center",
       padding: "16px"
     });
 
@@ -48,16 +47,6 @@ import {
       if (e.target === modal) modal.style.display = "none";
     });
     return modal;
-  }
-
-  function fixChartGoalLines(container) {
-    if (!container) return;
-    container.querySelectorAll("div[style*='dashed']").forEach(line => {
-      // 破線が見切れないよう、確実にコンテナの高さの内側に配置する
-      const currentBottom = parseFloat(line.style.bottom) || 50;
-      const safeBottom = Math.min(92, Math.max(5, currentBottom));
-      line.style.bottom = `${safeBottom}%`;
-    });
   }
 
   window.openFriendDetail = async function (friendUid, friendName = "フレンド") {
@@ -137,22 +126,22 @@ import {
 
       const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);
       
-      // フレンド側のグラフ描画時にも最大値に安全マージンを適用して見切れを防ぐ
-      const rawMax = Math.max(60, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));
-      const maxMinutes = Math.max(120, Math.ceil(rawMax * 1.5));
+      // 目標ラインが確実に見切れないよう最大値に余裕を持たせる（最小高さを180分以上に確保）
+      const rawMax = Math.max(120, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));
+      const maxMinutes = Math.max(180, Math.ceil(rawMax * 1.6));
 
-      // フレンド専用の安全なグラフHTML生成
+      // グラフのバーHTML（目標線が上端をはみ出さないようbottom位置を安全値に丸める）
       const friendBarsHtml = dailySeries.map(item => {
         const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
         const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));
-        const goalPct = Math.min(90, Math.max(5, Math.round((goal / maxMinutes) * 100)));
+        const goalPct = Math.min(85, Math.max(8, Math.round((goal / maxMinutes) * 100)));
         const achieved = item.minutes >= goal;
         return `
           <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:36px;">
             <span style="font-size:11px; font-weight:600; color:${achieved ? "#4ade80" : "#cbd5e1"};">${item.minutes}分</span>
-            <div style="position:relative; width:100%; max-width:32px; height:120px; background:#1e293b; border-radius:6px; display:flex; align-items:flex-end; overflow:hidden;">
-              <div style="position:absolute; left:0; right:0; bottom:${goalPct}%; border-top:2px dashed #f59e0b; z-index:5; pointer-events:none;"></div>
-              <div style="width:100%; height:${heightPct}%; background:${achieved ? "#16a34a" : "#3b82f6"}; border-radius:4px 4px 0 0;"></div>
+            <div style="position:relative; width:100%; max-width:32px; height:130px; background:#1e293b; border-radius:6px; display:flex; align-items:flex-end; padding-top:10px;">
+              <div style="position:absolute; left:0; right:0; bottom:${goalPct}%; border-top:2px dashed #f59e0b; z-index:10; pointer-events:none;"></div>
+              <div style="width:100%; height:${heightPct}%; background:${achieved ? "#16a34a" : "#3b82f6"}; border-radius:4px 4px 0 0; z-index:2;"></div>
             </div>
             <span style="font-size:10px; color:#94a3b8; white-space:nowrap;">${item.label}</span>
           </div>
@@ -160,7 +149,7 @@ import {
       }).join("");
 
       const chartHtml = `
-        <div class="daily-chart-box" style="margin-top:14px; background:#0f172a; padding:12px; border-radius:10px; border:1px solid #334155;">
+        <div style="margin-top:14px; background:#0f172a; padding:12px; border-radius:10px; border:1px solid #334155;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:12px; color:#e2e8f0;">
             <strong>直近7日間のデトックス推移</strong>
             <span style="font-size:11px; color:#f59e0b;">--- 破線: 目標</span>
@@ -199,7 +188,6 @@ import {
           ${recentListHtml}
         </div>
       `;
-      setTimeout(() => fixChartGoalLines(bodyEl), 50);
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
       bodyEl.innerHTML = `
@@ -211,38 +199,37 @@ import {
     }
   };
 
-  // 確実にクリックイベントを捕捉してモーダルを開く（祖先要素をスキャン）
-  document.addEventListener("click", event => {
-    const trigger = event.target.closest("button, [data-friend-uid]");
-    if (!trigger) return;
+  // 確実にクリックイベントを捕捉（ドキュメント全体での委譲リスナー）
+  if (!window._friendDetailListenerAdded) {
+    window._friendDetailListenerAdded = true;
+    document.addEventListener("click", event => {
+      const btn = event.target.closest("button");
+      if (!btn) return;
 
-    const text = trigger.textContent ? trigger.textContent.trim() : "";
-    let friendUid = trigger.dataset.friendUid || trigger.getAttribute("data-friend-uid");
+      const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
+      const text = btn.textContent ? btn.textContent.trim() : "";
 
-    // 親カードや周辺要素からもuidを探す
-    if (!friendUid) {
-      const parentCard = trigger.closest(".friend-item, div");
-      if (parentCard) {
-        const uidEl = parentCard.querySelector("[data-friend-uid]");
-        if (uidEl) friendUid = uidEl.dataset.friendUid || uidEl.getAttribute("data-friend-uid");
+      if (friendUid || text.includes("詳細を見る") || text.includes("詳細")) {
+        let uid = friendUid;
+        let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
+
+        if (!uid) {
+          const card = btn.closest(".friend-item, div");
+          if (card) {
+            const uidEl = card.querySelector("[data-friend-uid]");
+            if (uidEl) uid = uidEl.dataset.friendUid || uidEl.getAttribute("data-friend-uid");
+            const nameEl = card.querySelector("span, strong");
+            if (nameEl && name === "フレンド") name = nameEl.textContent.trim();
+          }
+        }
+
+        if (uid) {
+          event.preventDefault();
+          event.stopPropagation();
+          window.openFriendDetail(uid, name);
+        }
       }
-    }
-
-    if (friendUid || text.includes("詳細を見る") || text.includes("詳細")) {
-      event.preventDefault();
-      event.stopPropagation();
-
-      let name = trigger.dataset.friendName || trigger.getAttribute("data-friend-name") || "フレンド";
-      const card = trigger.closest(".friend-item, div, li") || trigger.parentElement;
-      if (name === "フレンド" && card) {
-        const nameEl = card.querySelector("span, strong, div, h4");
-        if (nameEl) name = nameEl.textContent.trim();
-      }
-
-      if (friendUid) {
-        window.openFriendDetail(friendUid, name);
-      }
-    }
-  }, true);
-})();
+    }, true);
+  }
+})(); 
 })();
