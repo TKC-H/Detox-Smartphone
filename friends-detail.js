@@ -3,7 +3,7 @@ import {
   getDoc,
   collection,
   getDocs
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" ? "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js" : "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import {
   firestore,
   WEEKDAYS,
@@ -53,18 +53,12 @@ import {
   function fixChartGoalLines(container) {
     if (!container) return;
     container.querySelectorAll("div[style*='dashed']").forEach(line => {
-      const bottomVal = parseFloat(line.style.bottom);
-      if (!Number.isNaN(bottomVal) && bottomVal >= 85) {
-        line.style.bottom = "80%";
-      }
+      line.style.bottom = "75%";
     });
   }
 
   window.openFriendDetail = async function (friendUid, friendName = "フレンド") {
-    if (!friendUid) {
-      console.warn("Friend UID is missing");
-      return;
-    }
+    if (!friendUid) return;
     const modal = getOrCreateModal();
     const titleEl = modal.querySelector("#friendDetailTitle");
     const bodyEl = modal.querySelector("#friendDetailBody");
@@ -181,18 +175,18 @@ import {
     }
   };
 
-  // 複数アカウントやタブ切り替え時でも確実に応答するイベントリスナー
+  // 全グローバルでのクリックイベントを確実にとらえてモーダルを開く
   document.addEventListener("click", event => {
-    const btn = event.target.closest("button, a, [data-friend-uid]");
+    const btn = event.target.closest("button, [data-friend-uid]");
     if (!btn) return;
     const text = btn.textContent ? btn.textContent.trim() : "";
     let friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
 
-    if (friendUid || text.includes("履歴を見る") || text.includes("詳細を見る") || text.includes("詳細")) {
+    if (friendUid || text.includes("詳細を見る") || text.includes("詳細")) {
       event.preventDefault();
       event.stopPropagation();
-      
-      const card = btn.closest(".friend-item, div, li");
+
+      const card = btn.closest(".friend-item, div, li") || btn.parentElement;
       let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
       if (!friendUid && card) {
         const uidEl = card.querySelector("[data-friend-uid]");
@@ -208,5 +202,5 @@ import {
       }
     }
   }, true);
-})();  
+})();
 })();
