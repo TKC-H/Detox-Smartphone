@@ -41,7 +41,7 @@
       '#friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}' +
       '/* 連続達成日数ストリークバッジのスタイル */' +
-      '.streak-badge{display:inline-flex;align-items:center;gap:6px;margin:12px auto;padding:8px 16px;background:linear-gradient(135deg, #1e293b, #0f172a);border:1px solid #f59e0b;border-radius:20px;color:#f59e0b;font-weight:700;font-size:0.95rem;box-shadow:0 4px 12px rgba(245,158,11,0.15)}' +
+      '.streak-badge{display:inline-flex;align-items:center;gap:6px;margin:10px auto;padding:6px 14px;background:linear-gradient(135deg, #1e293b, #0f172a);border:1px solid #f59e0b;border-radius:20px;color:#f59e0b;font-weight:700;font-size:0.9rem;box-shadow:0 4px 12px rgba(245,158,11,0.15)}' +
       '</style>';
     html = html.replace('</head>', additions + '</head>');
     
@@ -110,15 +110,17 @@
       '}' +
       'function updateStreakUI() {' +
       '  let badge = document.getElementById("streakBadge");' +
-      '  const timerContainer = document.querySelector("#timerScreen") || document.querySelector("#timerSection") || document.querySelector(".timer-card") || document.querySelector("main");' +
-      '  if (!badge && timerContainer) {' +
+      '  if (!badge) {' +
       '    badge = document.createElement("div");' +
       '    badge.id = "streakBadge";' +
       '    badge.className = "streak-badge";' +
       '    badge.innerHTML = "🔥 <span id=\\"streakCount\\">0</span> 日連続目標達成！";' +
-      '    const timerDisplay = document.getElementById("timerDisplay") || timerContainer.querySelector("h2, h1");' +
-      '    if (timerDisplay) timerDisplay.before(badge);' +
-      '    else timerContainer.prepend(badge);' +
+      '    const startBtn = document.getElementById("startButton");' +
+      '    if (startBtn && startBtn.parentElement) {' +
+      '      startBtn.parentElement.insertBefore(badge, startBtn);' +
+      '    } else {' +
+      '      document.body.prepend(badge);' +
+      '    }' +
       '  }' +
       '  const countEl = document.getElementById("streakCount");' +
       '  if (countEl) {' +
@@ -130,8 +132,8 @@
       '  }' +
       '}' +
       'window.addEventListener("storage", updateStreakUI);' +
-      'setInterval(updateStreakUI, 30000);' +
-      'setTimeout(updateStreakUI, 500);' +
+      'setInterval(updateStreakUI, 10000);' +
+      'setTimeout(updateStreakUI, 300);' +
       'function aggregateDailyMinutes(entries, daysCount = 7) {' +
       '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
       '  const totalsMs = new Map();' +
@@ -252,20 +254,10 @@
       '    })();' +
       '  }' +
       '}, true);' +
-      'new MutationObserver(() => {' +
-      '  document.querySelectorAll("div").forEach(d => {' +
-      '    if (d.textContent && (d.textContent.includes("さんの履歴") || d.textContent.includes("— 00:00:"))) {' +
-      '      if (!d.id.includes("friendDetail")) d.remove();' +
-      '    }' +
-      '  });' +
-      '  document.querySelectorAll("button, a").forEach(el => {' +
-      '    if (el.textContent.trim() === "履歴を見る") el.textContent = "詳細を見る";' +
-      '  });' +
+      'setTimeout(() => {' +
       '  fixOwnChartGoalLines();' +
       '  updateStreakUI();' +
-      '}).observe(document.body, { childList: true, subtree: true });' +
-      'fixOwnChartGoalLines();' +
-      'updateStreakUI();' +
+      '}, 500);' +
       sClose;
 
     html = html.replace(/<\/body\s*>/i, bootScript + moduleScripts + '</body>');
