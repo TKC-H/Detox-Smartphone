@@ -40,11 +40,14 @@
       '#friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}' +
       '.streak-badge{display:inline-flex;align-items:center;gap:6px;margin:10px auto;padding:6px 14px;background:linear-gradient(135deg, #1e293b, #0f172a);border:1px solid #f59e0b;border-radius:20px;color:#f59e0b;font-weight:700;font-size:0.9rem;box-shadow:0 4px 12px rgba(245,158,11,0.15)}' +
-      '/* 省電力・暗転タイマーモード用スタイル */' +
-      'body.detox-dim-mode { background: #000 !important; color: #444 !important; }' +
-      'body.detox-dim-mode *:not(#timerDisplay):not(#timerDisplay *):not(#stopButton):not(#stopButton *) { opacity: 0.03 !important; pointer-events: none; }' +
-      'body.detox-dim-mode #timerDisplay { position: fixed; inset: 0; display: grid; place-content: center; font-size: 4rem; color: #22c55e; background: #000; z-index: 99998; opacity: 1 !important; }' +
-      'body.detox-dim-mode #stopButton { position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%); z-index: 99999; opacity: 0.85 !important; width: 80%; max-width: 300px; pointer-events: auto !important; background: #ef4444; color: #fff; }' +
+      '/* 省電力・暗転タイマーモード用スタイル（うっすら表示＆目立たない終了ボタン） */' +
+      'body.detox-dim-mode { background: #000 !important; color: #333 !important; }' +
+      'body.detox-dim-mode *:not(#dimTimerDisplay):not(#dimTimerDisplay *):not(#dimStopButton):not(#dimStopButton *) { opacity: 0.02 !important; pointer-events: none; }' +
+      '#dimTimerDisplay { display: none; }' +
+      'body.detox-dim-mode #dimTimerDisplay { position: fixed; inset: 0; display: grid; place-content: center; font-size: 4rem; color: rgba(74, 222, 128, 0.45); background: #000; z-index: 99998; opacity: 1 !important; font-variant-numeric: tabular-nums; }' +
+      '#dimStopButton { display: none; }' +
+      'body.detox-dim-mode #dimStopButton { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 99999; opacity: 0.35 !important; pointer-events: auto !important; background: #334155; color: #94a3b8; border: 0; border-radius: 8px; padding: 6px 16px; font-size: 0.8rem; cursor: pointer; transition: opacity 0.2s; }' +
+      'body.detox-dim-mode #dimStopButton:hover { opacity: 0.8 !important; }' +
       '</style>';
     html = html.replace('</head>', additions + '</head>');
     
@@ -138,11 +141,19 @@
       'window.addEventListener("storage", updateStreakUI);' +
       'setTimeout(updateStreakUI, 300);' +
 
-      // --- 水平・接触検知＆省電力タイマー制御ロジック ---
+      // --- 5秒水平チェック ＆ 接触・画面移動即時やり直し ＆ うっすらタイマー制御ロジック ---
       'let levelingInterval = null;' +
       'let activeOrientHandler = null;' +
-      'let levelingSecondsLeft = 10;' +
+      'let levelingSecondsLeft = 5;' +
       'let isLeveling = false;' +
+
+      'function formatTime(ms) {' +
+      '  const totalSec = Math.floor(ms / 1000);' +
+      '  const h = Math.floor(totalSec / 3600);' +
+      '  const m = Math.floor((totalSec % 3600) / 60);' +
+      '  const s = totalSec % 60;' +
+      '  return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");' +
+      '}' +
 
       'function setupSmartDetoxTimer() {' +
       '  const startBtn = document.getElementById("startButton");' +
@@ -162,13 +173,19 @@
       '    }' +
       '    if (isLeveling) return;' +
       '    isLeveling = true;' +
-      '    levelingSecondsLeft = 10;' +
+      '    levelingSecondsLeft = 5;' +
       '    newBtn.disabled = true;' +
-      '    statusEl.textContent = "📱 10秒間、スマホを平らなところに置いて動かさないでください (残り 10秒)";' +
+      '    statusEl.textContent = "📱 5秒間、スマホを平らなところに置いて動かさないでください (残り 5秒)";' +
 
       '    let baseBeta = null;' +
       '    let baseGamma = null;' +
       '    let stable = true;' +
+
+      '    // 水平チェック中の画面タッチ/移動検知によるやり直し' +
+      '    const cancelDuringLeveling = () => { stable = false; };' +
+      '    window.addEventListener("pointerdown", cancelDuringLeveling, { capture: true, once: true });' +
+      '    const visCancel = () => { if (document.visibilityState !== "visible") stable = false; };' +
+      '    document.addEventListener("visibilitychange", visCancel);' +
 
       '    const orientHandler = (e) => {' +
       '      if (baseBeta === null) {' +
@@ -184,24 +201,30 @@
 
       '    levelingInterval = setInterval(() => {' +
       '      levelingSecondsLeft--;' +
+      '      window.removeEventListener("pointerdown", cancelDuringLeveling, { capture: true });' +
+      '      document.removeEventListener("visibilitychange", visCancel);' +
+
       '      if (!stable || levelingSecondsLeft <= 0) {' +
       '        clearInterval(levelingInterval);' +
       '        window.removeEventListener("deviceorientation", orientHandler);' +
       '        isLeveling = false;' +
       '        newBtn.disabled = false;' +
       '        if (!stable) {' +
-      '          statusEl.textContent = "⚠️ スマホが動いたためキャンセルされました。もう一度「スタート」を押してください。";' +
+      '          statusEl.textContent = "⚠️ スマホが動いたか、画面操作・移動があったためやり直しです。もう一度「スタート」を押してください。";' +
       '        } else {' +
       '          statusEl.textContent = "✨ 水平チェック完了！タイマーをスタートします。";' +
       '          startActualTimer();' +
       '        }' +
       '      } else {' +
-      '        statusEl.textContent = `📱 10秒間、スマホを平らなところに置いて動かさないでください (残り ${levelingSecondsLeft}秒)`;' +
+      '        window.addEventListener("pointerdown", cancelDuringLeveling, { capture: true, once: true });' +
+      '        document.addEventListener("visibilitychange", visCancel);' +
+      '        statusEl.textContent = `📱 5秒間、スマホを平らなところに置いて動かさないでください (残り ${levelingSecondsLeft}秒)`;' +
       '      }' +
       '    }, 1000);' +
       '  });' +
       '}' +
 
+      'let dimInterval = null;' +
       'function startActualTimer() {' +
       '  window.session = window.session || {};' +
       '  window.session.state = "running";' +
@@ -210,12 +233,19 @@
 
       '  document.body.classList.add("detox-dim-mode");' +
 
-      '  let stopBtn = document.getElementById("stopButton");' +
+      '  let dimDisplay = document.getElementById("dimTimerDisplay");' +
+      '  if (!dimDisplay) {' +
+      '    dimDisplay = document.createElement("div");' +
+      '    dimDisplay.id = "dimTimerDisplay";' +
+      '    document.body.appendChild(dimDisplay);' +
+      '  }' +
+
+      '  let stopBtn = document.getElementById("dimStopButton");' +
       '  if (!stopBtn) {' +
       '    stopBtn = document.createElement("button");' +
-      '    stopBtn.id = "stopButton";' +
+      '    stopBtn.id = "dimStopButton";' +
       '    stopBtn.type = "button";' +
-      '    stopBtn.textContent = "計測を終了する";' +
+      '    stopBtn.textContent = "計測終了";' +
       '    stopBtn.addEventListener("click", (e) => {' +
       '      e.stopPropagation();' +
       '      stopTimerAndSave();' +
@@ -224,8 +254,14 @@
       '  }' +
       '  stopBtn.hidden = false;' +
 
+      '  dimInterval = setInterval(() => {' +
+      '    const elapsed = Date.now() - window.session.startAt;' +
+      '    dimDisplay.textContent = formatTime(elapsed);' +
+      '  }, 500);' +
+      '  dimDisplay.textContent = formatTime(0);' +
+
       '  const pointerHandler = (e) => {' +
-      '    if (e.target.id === "stopButton") return;' +
+      '    if (e.target.id === "dimStopButton") return;' +
       '    stopTimerAndSave();' +
       '  };' +
       '  window.addEventListener("pointerdown", pointerHandler, { capture: true });' +
@@ -252,6 +288,7 @@
       '  window.addEventListener("deviceorientation", activeOrientHandler);' +
 
       '  window._cleanupDetox = () => {' +
+      '    clearInterval(dimInterval);' +
       '    window.removeEventListener("pointerdown", pointerHandler, { capture: true });' +
       '    document.removeEventListener("visibilitychange", visibilityHandler);' +
       '    window.removeEventListener("deviceorientation", activeOrientHandler);' +
@@ -262,22 +299,25 @@
 
       'function stopTimerAndSave() {' +
       '  if (window.session && window.session.state !== "running") return;' +
+      '  const finalElapsed = window.session ? (Date.now() - window.session.startAt) : 0;' +
       '  if (window._cleanupDetox) window._cleanupDetox();' +
       '  if (typeof finishSession === "function") {' +
       '    finishSession();' +
       '  } else if (window.session) {' +
       '    window.session.state = "finished";' +
-      '    window.session.elapsed = Date.now() - window.session.startAt;' +
+      '    window.session.elapsed = finalElapsed;' +
       '    if (typeof addFinishedSessionToHistory === "function") addFinishedSessionToHistory();' +
       '  }' +
       '  if (typeof renderTimer === "function") renderTimer();' +
       '  updateStreakUI();' +
+      '  const mins = Math.floor(finalElapsed / 60000);' +
+      '  const secs = Math.floor((finalElapsed % 60000) / 1000);' +
       '  const statusEl = document.getElementById("status");' +
-      '  if (statusEl) statusEl.textContent = "✅ 計測終了！履歴に保存されました。";' +
+      '  if (statusEl) statusEl.textContent = `✅ 計測終了！ 【${mins}分${secs}秒】 計測できました（履歴・グラフに反映されました）`;' +
       '}' +
 
       'setTimeout(setupSmartDetoxTimer, 800);' +
-      // --- ここまでタイマー制御ロジック ---
+      // --- ここまで制御ロジック ---
 
       'function aggregateDailyMinutes(entries, daysCount = 7) {' +
       '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
