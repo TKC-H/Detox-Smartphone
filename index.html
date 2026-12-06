@@ -9,10 +9,19 @@
   <style>
     :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101827; color: #f8fafc; }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; padding: 16px; background: #101827; color: #f8fafc; }
-    .container { max-width: 600px; margin: 0 auto; padding-bottom: 40px; }
+    body { margin: 0; min-height: 100vh; padding: 16px 16px 80px 16px; background: #101827; color: #f8fafc; }
+    .container { max-width: 600px; margin: 0 auto; }
     button { cursor: pointer; font: inherit; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    
+    /* 下部タブバー */
+    .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid #334155; display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px; z-index: 1000; }
+    .tab-item { background: transparent; border: 0; color: #94a3b8; font-size: 12px; font-weight: 600; padding: 8px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+    .tab-item.active { color: #38bdf8; }
+
+    /* 各種パーツ */
     .goal-card{margin-top:16px}
     .goal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
     .goal-controls label{display:grid;gap:8px}
@@ -20,8 +29,11 @@
     .goal-controls button{min-width:100px;min-height:48px;border:0;border-radius:10px;background:#38bdf8;color:#082f49;font-weight:700}
     #goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}
     .goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}
+    
+    /* モーダル */
     #friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:none;align-items:center;justify-content:center;padding:16px}
     #friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
+    
     .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
     .calendar-day { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 4px; text-align: center; font-size: 12px; }
     .friend-item { display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
@@ -29,39 +41,60 @@
 </head>
 <body>
   <div class="container">
-    <h1>デトックスマホ</h1>
-    <div id="status" class="card">準備完了</div>
-    <button id="startButton" type="button" style="width:100%; min-height:52px; margin-bottom:16px; background:#38bdf8; color:#082f49; border:0; border-radius:12px; font-weight:700; font-size:1rem;">デトックスを開始</button>
-    
-    <div id="settingsScreen" class="card">
-      <h2 id="settingsHeading">設定</h2>
-      <div class="goal-card">
-        <h3>一日のデトックス目標</h3>
-        <p>曜日ごとに目標時間を設定できます。</p>
-        <div class="goal-controls">
-          <label>目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" value="120"></label>
-          <button id="saveDailyGoal" type="button">目標を保存</button>
-        </div>
-        <p id="goalStatus"></p>
+    <h1 style="font-size: 1.4rem; margin-bottom: 16px;">デトックスマホ</h1>
+
+    <!-- 1. タイマー画面 -->
+    <div id="screenTimer" class="screen active">
+      <div id="status" class="card">準備完了</div>
+      <button id="startButton" type="button" style="width:100%; min-height:52px; margin-bottom:16px; background:#38bdf8; color:#082f49; border:0; border-radius:12px; font-weight:700; font-size:1rem;">デトックスを開始</button>
+    </div>
+
+    <!-- 2. 履歴画面 -->
+    <div id="screenHistory" class="screen">
+      <div class="card">
+        <h2>計測履歴</h2>
+        <p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。</p>
+        <div id="calendarGrid" class="calendar-grid"></div>
+        <div id="historyList" style="margin-top:12px;"></div>
       </div>
     </div>
 
-    <div class="card">
-      <h2 id="historyHeading">計測履歴</h2>
-      <p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。</p>
-      <div id="calendarGrid" class="calendar-grid"></div>
-      <div id="historyList" style="margin-top:12px;"></div>
+    <!-- 3. フレンド画面 -->
+    <div id="screenFriends" class="screen">
+      <div class="card">
+        <h2>フレンド一覧</h2>
+        <div id="friendsList">
+          <p style="color: #94a3b8; font-size: 13px;">フレンド情報を読み込んでいます...</p>
+        </div>
+      </div>
     </div>
 
-    <div id="friendsSection" class="card">
-      <h2>フレンド</h2>
-      <div id="friendsList">
-        <p style="color: #94a3b8; font-size: 13px;">フレンド情報を読み込んでいます...</p>
+    <!-- 4. 設定画面 -->
+    <div id="screenSettings" class="screen">
+      <div class="card">
+        <h2>設定</h2>
+        <div class="goal-card">
+          <h3>一日のデトックス目標</h3>
+          <p>曜日ごとに目標時間を設定できます。</p>
+          <div class="goal-controls">
+            <label>目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" value="120"></label>
+            <button id="saveDailyGoal" type="button">目標を保存</button>
+          </div>
+          <p id="goalStatus"></p>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- フレンド詳細モーダル要素 -->
+  <!-- 下部タブバー -->
+  <nav class="tab-bar">
+    <button type="button" class="tab-item active" data-target="screenTimer">タイマー</button>
+    <button type="button" class="tab-item" data-target="screenHistory">履歴</button>
+    <button type="button" class="tab-item" data-target="screenFriends">フレンド</button>
+    <button type="button" class="tab-item" data-target="screenSettings">設定</button>
+  </nav>
+
+  <!-- フレンド詳細モーダル -->
   <div id="friendDetailModal">
     <div id="friendDetailContent">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -91,6 +124,17 @@
     const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const firestore = getFirestore(app, "detox-smartphone-date2");
+
+    // タブ切り替え処理
+    document.querySelectorAll(".tab-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-item").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        const target = document.getElementById(btn.dataset.target);
+        if (target) target.classList.add("active");
+      });
+    });
 
     function isValidWeeklyGoals(v) {
       return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]) >= 1 && Number(v[d]) <= 1440);
@@ -183,7 +227,7 @@
           } catch(_) {}
         }
 
-        // 非公開の場合はグラフを表示せず、メッセージのみを表示する
+        // 非公開の場合はグラフを出さずにメッセージを表示
         if (isPrivate) {
           bodyEl.innerHTML = goalsHtml + `<div style="padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;">このユーザーはアカウント設定で履歴を公開していません。<br><span style="color:#94a3b8;font-size:12px;">（目標時間のみ表示しています）</span></div>`;
           return;
@@ -211,7 +255,6 @@
       }
     };
 
-    // 認証状態の変化に応じて自分の履歴・カレンダー・フレンド一覧を読み込む処理
     onAuthStateChanged(auth, async user => {
       if (!user) return;
       try {
@@ -264,7 +307,17 @@
         for (const fDoc of friendsSnap.docs) {
           const fData = fDoc.data();
           const friendUid = fData.friendUid || fDoc.id;
-          const friendName = fData.name || "フレンド";
+          
+          // フレンドの名前を正しく取得（name, friendName, userName、またはprofilesから取得を試みる）
+          let friendName = fData.name || fData.friendName || fData.userName;
+          if (!friendName) {
+            try {
+              const pSnap = await getDoc(doc(firestore, "profiles", friendUid));
+              if (pSnap.exists()) friendName = pSnap.data().name;
+            } catch(_) {}
+          }
+          if (!friendName) friendName = "フレンド";
+
           html += `
             <div class="friend-item">
               <span>${friendName}</span>
@@ -278,7 +331,7 @@
       }
     });
 
-    // 「詳細を見る」ボタンのクリックハンドラ
+    // 「詳細を見る」ボタンの強固なクリックハンドラ
     window.addEventListener("click", e => {
       const btn = e.target.closest("button, a, [data-friend-uid]");
       if (!btn) return;
