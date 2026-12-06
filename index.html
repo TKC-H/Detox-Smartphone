@@ -52,6 +52,18 @@
     .calendar-day.goal-missed { background: #7f1d1d !important; color: #fef2f2 !important; }
     .calendar-day.goal-today-pending { box-shadow: inset 0 0 0 2px #f59e0b !important; }
 
+    /* 就寝時間カード内のチェックボックス・入力レイアウト修正 */
+    #settingsScreen .settings-card label { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 0.9rem; color: #e2e8f0; }
+    #settingsScreen .settings-card label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; }
+    #settingsScreen .settings-card input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #38bdf8; flex-shrink: 0; }
+    #settingsScreen .settings-card button { margin-top: 14px; }
+
+    /* グラフの破線目標ラインの見切れ・非表示防止 */
+    .daily-chart-box div[style*="border-top"] {
+      max-height: 100%;
+      box-sizing: border-box;
+    }
+
     /* Modal for Friends Detail */
     #friendDetailModal { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; }
     #friendDetailContent { width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 14px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -63,8 +75,9 @@
   <div class="app-container">
     <header>
       <h1>デトックスマホ</h1>
-      <div id="authHeaderContainer">
-        <a href="google-onboarding.html" id="loginLink" style="font-size:0.85rem; color:#38bdf8; text-decoration:none; padding:6px 12px; border:1px solid #334155; border-radius:8px; background:#1e293b;">Googleログイン</a>
+      <div id="authHeaderContainer" style="display:flex; align-items:center; gap:8px;">
+        <a href="google-onboarding.html" id="loginLink" style="font-size:0.8rem; color:#38bdf8; text-decoration:none; padding:6px 10px; border:1px solid #334155; border-radius:8px; background:#1e293b;">Googleログイン</a>
+        <button type="button" id="logoutButton" hidden style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155; color:#f8fafc; border-radius:8px;">ログアウト</button>
       </div>
     </header>
 
@@ -118,9 +131,13 @@
         </div>
         <div id="friendSearchResult" style="margin-top:12px;"></div>
       </div>
+      <div class="card" id="friendRequestsCard" hidden>
+        <h3>届いているフレンド申請</h3>
+        <div id="friendRequestsList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
+      </div>
       <div class="card">
         <h3>フレンド一覧</h3>
-        <div id="friendsList"></div>
+        <div id="friendsList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
       </div>
     </section>
 
@@ -135,8 +152,8 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, collection, getDocs, query, where, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, collection, getDocs, setDoc, runTransaction, deleteDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
@@ -151,27 +168,123 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app, "detox-smartphone-date2");
+    let currentUser = null;
 
-    // 認証状態の監視 (Googleログイン状態のヘッダー表示切替)
-    onAuthStateChanged(auth, user => {
-      const loginLink = document.getElementById("loginLink");
-      if (!loginLink) return;
+    // 認証状態の監視 (Googleログイン/ログアウト表示切替)
+    const loginLink = document.getElementById("loginLink");
+    const logoutBtn = document.getElementById("logoutButton");
+
+    onAuthStateChanged(auth, async user => {
+      currentUser = user;
+      if (!loginLink || !logoutBtn) return;
       if (user) {
-        loginLink.textContent = user.displayName ? `${user.displayName} さん` : "アカウント設定";
+        loginLink.textContent = user.displayName ? `${user.displayName}` : "プロフィール";
         loginLink.href = "google-onboarding.html";
+        logoutBtn.hidden = false;
+        await loadFriendsAndRequests(user.uid);
       } else {
         loginLink.textContent = "Googleログイン";
         loginLink.href = "google-onboarding.html";
+        logoutBtn.hidden = true;
+        document.getElementById("friendsList").innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>ログインするとフレンド機能を利用できます。</p>";
       }
     });
 
-    // フレンド検索機能
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        try {
+          await signOut(auth);
+          alert("ログアウトしました。");
+        } catch (e) {
+          console.error("ログアウトエラー", e);
+        }
+      });
+    }
+
+    // フレンド一覧＆申請読み込み
+    async function loadFriendsAndRequests(uid) {
+      const friendsListEl = document.getElementById("friendsList");
+      const reqCardEl = document.getElementById("friendRequestsCard");
+      const reqListEl = document.getElementById("friendRequestsList");
+      if (!friendsListEl) return;
+
+      try {
+        // フレンド一覧取得
+        const friendsSnap = await getDocs(collection(db, "users", uid, "friends"));
+        if (friendsSnap.empty) {
+          friendsListEl.innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>まだフレンドがいません。</p>";
+        } else {
+          let html = "";
+          for (const fDoc of friendsSnap.docs) {
+            const fUid = fDoc.id;
+            const pSnap = await getDoc(doc(db, "profiles", fUid));
+            const fName = pSnap.exists() ? (pSnap.data().name || "フレンド") : (fDoc.data().name || "フレンド");
+            html += `
+              <div class="friend-item" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #334155;">
+                <span style="font-weight:600; font-size:0.95rem;">${fName}</span>
+                <button type="button" data-friend-uid="${fUid}" data-friend-name="${fName}" style="width:auto; padding:6px 12px; font-size:0.8rem;">詳細を見る</button>
+              </div>
+            `;
+          }
+          friendsListEl.innerHTML = html;
+        }
+
+        // 届いているフレンド申請取得
+        const reqSnap = await getDocs(collection(db, "users", uid, "friendRequests"));
+        let pendingReqs = [];
+        reqSnap.forEach(r => {
+          if (r.data().status === "pending" && r.data().fromUid !== uid) {
+            pendingReqs.push({ id: r.id, ...r.data() });
+          }
+        });
+
+        if (pendingReqs.length > 0 && reqCardEl && reqListEl) {
+          reqCardEl.hidden = false;
+          reqListEl.innerHTML = pendingReqs.map(req => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #f59e0b;">
+              <span style="font-size:0.9rem;">${req.fromName || "ユーザー"} からの申請</span>
+              <button type="button" class="accept-req-btn" data-from-uid="${req.fromUid}" data-from-name="${req.fromName || "フレンド"}" style="width:auto; padding:6px 12px; font-size:0.8rem; background:#22c55e; color:#052e16;">承認</button>
+            </div>
+          `).join("");
+
+          reqListEl.querySelectorAll(".accept-req-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              const fromUid = btn.dataset.fromUid;
+              const fromName = btn.dataset.fromName;
+              btn.disabled = true;
+              try {
+                await runTransaction(db, async tx => {
+                  const myName = currentUser.displayName || "自分";
+                  tx.set(doc(db, "users", uid, "friends", fromUid), { name: fromName, addedAt: Date.now() });
+                  tx.set(doc(db, "users", fromUid, "friends", uid), { name: myName, addedAt: Date.now() });
+                  tx.set(doc(db, "users", uid, "friendRequests", fromUid), { status: "accepted" }, { merge: true });
+                });
+                await loadFriendsAndRequests(uid);
+              } catch (err) {
+                console.error("承認エラー", err);
+                btn.disabled = false;
+              }
+            });
+          });
+        } else if (reqCardEl) {
+          reqCardEl.hidden = true;
+        }
+      } catch (e) {
+        console.warn("フレンド読み込みエラー", e);
+      }
+    }
+
+    // フレンド検索 ＆ フレンド申請・即時登録機能
     const searchBtn = document.getElementById("searchFriendButton");
     const searchInput = document.getElementById("friendSearchInput");
     const searchResult = document.getElementById("friendSearchResult");
 
     if (searchBtn && searchInput && searchResult) {
       searchBtn.addEventListener("click", async () => {
+        if (!currentUser) {
+          searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>検索・登録にはGoogleログインが必要です。</p>";
+          return;
+        }
         const keyword = searchInput.value.trim();
         if (!keyword) {
           searchResult.innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>検索キーワードを入力してください。</p>";
@@ -183,6 +296,7 @@
           const snap = await getDocs(profilesRef);
           let found = [];
           snap.forEach(docSnap => {
+            if (docSnap.id === currentUser.uid) return;
             const data = docSnap.data();
             if (docSnap.id.includes(keyword) || (data.name && data.name.includes(keyword))) {
               found.push({ uid: docSnap.id, ...data });
@@ -193,29 +307,62 @@
             searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>該当するユーザーが見つかりませんでした。</p>";
           } else {
             searchResult.innerHTML = found.map(u => `
-              <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#0f172a; border-radius:8px; margin-top:6px;">
-                <span style="font-weight:600; font-size:0.9rem;">${u.name || "名無し"}</span>
-                <button type="button" class="add-friend-btn" data-uid="${u.uid}" style="width:auto; padding:6px 12px; font-size:0.8rem;">詳細 / 追加</button>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:10px; background:#0f172a; border-radius:8px; margin-top:6px;">
+                <span style="font-weight:600; font-size:0.9rem; flex:1; overflow:hidden; text-overflow:ellipsis;">${u.name || "名無し"}</span>
+                <button type="button" class="view-detail-btn" data-friend-uid="${u.uid}" data-friend-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155; color:#f8fafc;">詳細</button>
+                <button type="button" class="register-friend-btn" data-uid="${u.uid}" data-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem;">フレンド登録</button>
               </div>
             `).join("");
 
-            searchResult.querySelectorAll(".add-friend-btn").forEach(btn => {
-              btn.addEventListener("click", () => {
-                const uid = btn.dataset.uid;
-                const name = btn.previousElementSibling.textContent;
-                if (typeof window.openFriendDetail === "function") {
-                  window.openFriendDetail(uid, name);
-                } else {
-                  alert(`${name} の詳細を開きます`);
+            searchResult.querySelectorAll(".register-friend-btn").forEach(btn => {
+              btn.addEventListener("click", async () => {
+                const targetUid = btn.dataset.uid;
+                const targetName = btn.dataset.name;
+                btn.disabled = true;
+                btn.textContent = "登録中...";
+                try {
+                  // 自分のフレンド一覧に即座に登録し、相手にも申請通知を送信
+                  await setDoc(doc(db, "users", currentUser.uid, "friends", targetUid), {
+                    name: targetName,
+                    addedAt: Date.now()
+                  });
+                  await setDoc(doc(db, "users", targetUid, "friendRequests", currentUser.uid), {
+                    fromUid: currentUser.uid,
+                    fromName: currentUser.displayName || "ユーザー",
+                    status: "pending",
+                    createdAt: Date.now()
+                  }, { merge: true });
+                  btn.textContent = "登録完了";
+                  btn.style.background = "#16a34a";
+                  btn.style.color = "#fff";
+                  await loadFriendsAndRequests(currentUser.uid);
+                } catch (err) {
+                  console.error("フレンド登録エラー", err);
+                  btn.disabled = false;
+                  btn.textContent = "再試行";
                 }
               });
             });
           }
         } catch (e) {
           console.error("検索エラー", e);
-          searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>検索に失敗しました。ログイン状態を確認してください。</p>";
+          searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>検索に失敗しました。</p>";
         }
       });
+    }
+
+    // グラフの目標オレンジライン見切れ・100%超え非表示防止オブザーバー
+    const chartBoxObserver = new MutationObserver(() => {
+      document.querySelectorAll(".daily-chart-box div[style*='dashed']").forEach(line => {
+        const bottomVal = parseFloat(line.style.bottom);
+        if (!Number.isNaN(bottomVal) && bottomVal >= 95) {
+          line.style.bottom = "calc(100% - 3px)";
+        }
+      });
+    });
+    const historyScreen = document.getElementById("historyScreen");
+    if (historyScreen) {
+      chartBoxObserver.observe(historyScreen, { childList: true, subtree: true });
     }
 
     // タブ切り替え処理
