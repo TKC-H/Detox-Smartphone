@@ -208,6 +208,8 @@
       const reqListEl = document.getElementById("friendRequestsList");
       if (!friendsListEl) return;
 
+      const defaultAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E%3F%3C/text%3E%3C/svg%3E";
+
       try {
         // フレンド一覧取得
         const friendsSnap = await getDocs(collection(db, "users", uid, "friends"));
@@ -218,11 +220,16 @@
           for (const fDoc of friendsSnap.docs) {
             const fUid = fDoc.id;
             const pSnap = await getDoc(doc(db, "profiles", fUid));
-            const fName = pSnap.exists() ? (pSnap.data().name || "フレンド") : (fDoc.data().name || "フレンド");
+            const pData = pSnap.exists() ? pSnap.data() : {};
+            const fName = pData.name || fDoc.data().name || "フレンド";
+            const fPhoto = pData.photo || fDoc.data().photo || defaultAvatar;
             html += `
-              <div class="friend-item" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #334155;">
-                <span style="font-weight:600; font-size:0.95rem;">${fName}</span>
-                <button type="button" data-friend-uid="${fUid}" data-friend-name="${fName}" style="width:auto; padding:6px 12px; font-size:0.8rem;">詳細を見る</button>
+              <div class="friend-item" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #334155;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                  <img src="${fPhoto}" alt="${fName}" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border:1px solid #475569; flex-shrink:0;" onerror="this.src='${defaultAvatar}'">
+                  <span style="font-weight:600; font-size:0.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fName}</span>
+                </div>
+                <button type="button" data-friend-uid="${fUid}" data-friend-name="${fName}" style="width:auto; padding:6px 12px; font-size:0.8rem; flex-shrink:0;">詳細を見る</button>
               </div>
             `;
           }
@@ -232,18 +239,26 @@
         // 届いているフレンド申請取得
         const reqSnap = await getDocs(collection(db, "users", uid, "friendRequests"));
         let pendingReqs = [];
-        reqSnap.forEach(r => {
+        for (const r of reqSnap.docs) {
           if (r.data().status === "pending" && r.data().fromUid !== uid) {
-            pendingReqs.push({ id: r.id, ...r.data() });
+            let fromPhoto = defaultAvatar;
+            try {
+              const senderProf = await getDoc(doc(db, "profiles", r.data().fromUid));
+              if (senderProf.exists() && senderProf.data().photo) fromPhoto = senderProf.data().photo;
+            } catch (_) {}
+            pendingReqs.push({ id: r.id, fromPhoto, ...r.data() });
           }
-        });
+        }
 
         if (pendingReqs.length > 0 && reqCardEl && reqListEl) {
           reqCardEl.hidden = false;
           reqListEl.innerHTML = pendingReqs.map(req => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #f59e0b;">
-              <span style="font-size:0.9rem;">${req.fromName || "ユーザー"} からの申請</span>
-              <button type="button" class="accept-req-btn" data-from-uid="${req.fromUid}" data-from-name="${req.fromName || "フレンド"}" style="width:auto; padding:6px 12px; font-size:0.8rem; background:#22c55e; color:#052e16;">承認</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #f59e0b;">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                <img src="${req.fromPhoto}" alt="${req.fromName || "ユーザー"}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #475569; flex-shrink:0;">
+                <span style="font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${req.fromName || "ユーザー"} からの申請</span>
+              </div>
+              <button type="button" class="accept-req-btn" data-from-uid="${req.fromUid}" data-from-name="${req.fromName || "フレンド"}" style="width:auto; padding:6px 12px; font-size:0.8rem; background:#22c55e; color:#052e16; flex-shrink:0;">承認</button>
             </div>
           `).join("");
 
@@ -280,6 +295,7 @@
     const searchResult = document.getElementById("friendSearchResult");
 
     if (searchBtn && searchInput && searchResult) {
+      const defaultAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E%3F%3C/text%3E%3C/svg%3E";
       searchBtn.addEventListener("click", async () => {
         if (!currentUser) {
           searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>検索・登録にはGoogleログインが必要です。</p>";
@@ -307,10 +323,13 @@
             searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>該当するユーザーが見つかりませんでした。</p>";
           } else {
             searchResult.innerHTML = found.map(u => `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:10px; background:#0f172a; border-radius:8px; margin-top:6px;">
-                <span style="font-weight:600; font-size:0.9rem; flex:1; overflow:hidden; text-overflow:ellipsis;">${u.name || "名無し"}</span>
-                <button type="button" class="view-detail-btn" data-friend-uid="${u.uid}" data-friend-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155; color:#f8fafc;">詳細</button>
-                <button type="button" class="register-friend-btn" data-uid="${u.uid}" data-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem;">フレンド登録</button>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; background:#0f172a; border-radius:8px; margin-top:6px;">
+                <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                  <img src="${u.photo || defaultAvatar}" alt="${u.name || "名無し"}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #475569; flex-shrink:0;" onerror="this.src='${defaultAvatar}'">
+                  <span style="font-weight:600; font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.name || "名無し"}</span>
+                </div>
+                <button type="button" class="view-detail-btn" data-friend-uid="${u.uid}" data-friend-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155; color:#f8fafc; flex-shrink:0;">詳細</button>
+                <button type="button" class="register-friend-btn" data-uid="${u.uid}" data-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem; flex-shrink:0;">フレンド登録</button>
               </div>
             `).join("");
 
