@@ -40,8 +40,12 @@
       '.calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{box-shadow:inset 0 0 0 2px #f59e0b!important}' +
       '#friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}' +
-      '/* 連続達成日数ストリークバッジのスタイル */' +
       '.streak-badge{display:inline-flex;align-items:center;gap:6px;margin:10px auto;padding:6px 14px;background:linear-gradient(135deg, #1e293b, #0f172a);border:1px solid #f59e0b;border-radius:20px;color:#f59e0b;font-weight:700;font-size:0.9rem;box-shadow:0 4px 12px rgba(245,158,11,0.15)}' +
+      '/* 省電力・暗転タイマーモード用スタイル */' +
+      'body.detox-dim-mode{background:#000 !important; color:#666 !important;}' +
+      'body.detox-dim-mode *:not(#timerDisplay):not(#timerDisplay *):not(#stopButton):not(#stopButton *) { opacity: 0.05 !important; pointer-events: none; }' +
+      'body.detox-dim-mode #timerDisplay { position: fixed; inset: 0; display: grid; place-content: center; font-size: 3.5rem; color: #22c55e; background: #000; z-index: 99998; opacity: 1 !important; }' +
+      'body.detox-dim-mode #stopButton { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 99999; opacity: 0.8 !important; pointer-events: auto !important; }' +
       '</style>';
     html = html.replace('</head>', additions + '</head>');
     
@@ -114,7 +118,7 @@
       '    badge = document.createElement("div");' +
       '    badge.id = "streakBadge";' +
       '    badge.className = "streak-badge";' +
-      '    badge.innerHTML = " <span id=\\"streakCount\\">0</span> 日連続目標達成！";' +
+      '    badge.innerHTML = "🔥 <span id=\\"streakCount\\">0</span> 日連続目標達成！";' +
       '    const startBtn = document.getElementById("startButton");' +
       '    if (startBtn && startBtn.parentElement) {' +
       '      startBtn.parentElement.insertBefore(badge, startBtn);' +
@@ -132,8 +136,145 @@
       '  }' +
       '}' +
       'window.addEventListener("storage", updateStreakUI);' +
-      'setInterval(updateStreakUI, 10000);' +
       'setTimeout(updateStreakUI, 300);' +
+
+      // --- 新方式の水平・接触検知＆省電力タイマー制御ロジック ---
+      'let levelingInterval = null;' +
+      'let initialBeta = null;' +
+      'let initialGamma = null;' +
+      'let levelingSecondsLeft = 10;' +
+      'let isLeveling = false;' +
+
+      'function setupSmartDetoxTimer() {' +
+      '  const startBtn = document.getElementById("startButton");' +
+      '  const statusEl = document.getElementById("status") || document.createElement("p");' +
+      '  if (!document.getElementById("status") && startBtn) {' +
+      '    statusEl.id = "status";' +
+      '    startBtn.before(statusEl);' +
+      '  }' +
+
+      '  if (!startBtn) return;' +
+
+      '  // 既存のイベントをクローンして置き換え' +
+      '  const newBtn = startBtn.cloneNode(true);' +
+      '  startBtn.parentNode.replaceChild(newBtn, startBtn);' +
+
+      '  newBtn.addEventListener("click", async () => {' +
+      '    // iOSなどでDeviceOrientationの許可をリクエストが必要な場合に対応' +
+      '    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {' +
+      '      try { await DeviceOrientationEvent.requestPermission(); } catch(e) {}' +
+      '    }' +
+
+      '    if (isLeveling) return;' +
+      '    isLeveling = true;' +
+      '    levelingSecondsLeft = 10;' +
+      '    newBtn.disabled = true;' +
+      '    statusEl.textContent = "📱 10秒間、スマホを平らなところに置いて動かさないでください (残り 10秒)";' +
+
+      '    let baseBeta = null;' +
+      '    let baseGamma = null;' +
+      '    let stable = true;' +
+
+      '    const orientHandler = (e) => {' +
+      '      if (baseBeta === null) {' +
+      '        baseBeta = e.beta;' +
+      '        baseGamma = e.gamma;' +
+      '      } else {' +
+      '        // 1度以上の大きな傾きがあった場合は水平チェック失敗とみなす' +
+      '        if (Math.abs(e.beta - baseBeta) > 3 || Math.abs(e.gamma - baseGamma) > 3) {' +
+      '          stable = false;' +
+      '        }' +
+      '      }' +
+      '    };' +
+      '    window.addEventListener("deviceorientation", orientHandler);' +
+
+      '    levelingInterval = setInterval(() => {' +
+      '      levelingSecondsLeft--;' +
+      '      if (!stable || levelingSecondsLeft <= 0) {' +
+      '        clearInterval(levelingInterval);' +
+      '        window.removeEventListener("deviceorientation", orientHandler);' +
+      '        isLeveling = false;' +
+      '        newBtn.disabled = false;' +
+      '        if (!stable) {' +
+      '          statusEl.textContent = "⚠️ スマホが動いたためキャンセルされました。もう一度「スタート」を押してください。";' +
+      '        } else {' +
+      '          statusEl.textContent = "✨ 水平チェック完了！タイマーをスタートします。";' +
+      '          startActualTimer();' +
+      '        }' +
+      '      } else {' +
+      '        statusEl.textContent = `📱 10秒間、スマホを平らなところに置いて動かさないでください (残り ${levelingSecondsLeft}秒)`;' +
+      '      }' +
+      '    }, 1000);' +
+      '  });' +
+      '}' +
+
+      'let activeOrientHandler = null;' +
+      'function startActualTimer() {' +
+      '  // アプリ側の元のスタート処理をトリガー、またはセッションを強制開始' +
+      '  window.session = window.session || {};' +
+      '  window.session.state = "running";' +
+      '  window.session.startAt = Date.now();' +
+      '  if (typeof renderTimer === "function") renderTimer();' +
+
+      '  // 画面を暗くしてタイマーだけ表示する省電力モードに移行' +
+      '  document.body.classList.add("detox-dim-mode");' +
+
+      '  // 1. タップ/クリック検知によるストップ' +
+      '  const stopTrigger = (e) => {' +
+      '    if (e.target.id === "stopButton") return;' +
+      '    stopTimerAndSave();' +
+      '  };' +
+      '  window.addEventListener("pointerdown", stopTrigger, { capture: true });' +
+
+      '  // 2. 別タブ移動 / バックグラウンド移行検知' +
+      '  const visibilityHandler = () => {' +
+      '    if (document.visibilityState !== "visible") {' +
+      '      stopTimerAndSave();' +
+      '    }' +
+      '  };' +
+      '  document.addEventListener("visibilitychange", visibilityHandler);' +
+
+      '  // 3. 水平度の変化（持ち上げなど）検知' +
+      '  let startBeta = null;' +
+      '  let startGamma = null;' +
+      '  activeOrientHandler = (e) => {' +
+      '    if (startBeta === null) {' +
+      '      startBeta = e.beta;' +
+      '      startGamma = e.gamma;' +
+      '    } else {' +
+      '      // 5度以上傾けたら持ち上げたと判定してストップ' +
+      '      if (Math.abs(e.beta - startBeta) > 5 || Math.abs(e.gamma - startGamma) > 5) {' +
+      '        stopTimerAndSave();' +
+      '      }' +
+      '    }' +
+      '  };' +
+      '  window.addEventListener("deviceorientation", activeOrientHandler);' +
+
+      '  window._cleanupDetox = () => {' +
+      '    window.removeEventListener("pointerdown", stopTrigger, { capture: true });' +
+      '    document.removeEventListener("visibilitychange", visibilityHandler);' +
+      '    window.removeEventListener("deviceorientation", activeOrientHandler);' +
+      '    document.body.classList.remove("detox-dim-mode");' +
+      '  };' +
+      '}' +
+
+      'function stopTimerAndSave() {' +
+      '  if (window._cleanupDetox) window._cleanupDetox();' +
+      '  if (typeof finishSession === "function") {' +
+      '    finishSession();' +
+      '  } else if (window.session) {' +
+      '    window.session.state = "finished";' +
+      '    window.session.elapsed = Date.now() - window.session.startAt;' +
+      '    if (typeof addFinishedSessionToHistory === "function") addFinishedSessionToHistory();' +
+      '  }' +
+      '  if (typeof renderTimer === "function") renderTimer();' +
+      '  const statusEl = document.getElementById("status");' +
+      '  if (statusEl) statusEl.textContent = "✅ デトックス計測が終了し、履歴に保存されました！";' +
+      '}' +
+
+      'setTimeout(setupSmartDetoxTimer, 600);' +
+      // --- ここまで新方式ロジック ---
+
       'function aggregateDailyMinutes(entries, daysCount = 7) {' +
       '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
       '  const totalsMs = new Map();' +
