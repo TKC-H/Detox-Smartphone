@@ -35,10 +35,13 @@
       '.goal-card{margin-top:16px}.goal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}.goal-controls label{display:grid;gap:8px}' +
       '.goal-controls input,.goal-controls select{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.goal-controls button{min-width:100px}' +
       '#goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}.goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}' +
-      '.install-guide{position:relative;padding:18px;margin:18px 0;border:1px solid #334155;border-radius:16px;background:#1e293b;text-align:left}.install-guide p{color:#cbd5e1;line-height:1.6}.dismiss-install-guide{position:absolute;right:8px;top:8px;width:40px;min-height:40px}.bedtime-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.bedtime-controls label{display:grid;gap:8px}.bedtime-controls input[type=time]{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.bedtime-enabled{display:flex!important;align-items:center;gap:10px!important}.bedtime-enabled input{width:20px;height:20px}' +
+      '.install-guide{position:relative;padding:18px;margin:18px 0;border:1px solid #334155;border-radius:16px;background:#1e293b;text-align:left}.install-guide p{color:#cbd5e1;line-height:1.6}.dismiss-install-guide{position:absolute;right:8px;top:8px;width:40px;min-height:40px}' +
+      '.bedtime-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.bedtime-controls label{display:grid;gap:8px}.bedtime-controls input[type=time]{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.bedtime-enabled{display:flex!important;align-items:center;gap:10px!important}.bedtime-enabled input{width:20px;height:20px}' +
       '.calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{box-shadow:inset 0 0 0 2px #f59e0b!important}' +
       '#friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}' +
+      '/* 連続達成日数ストリークバッジのスタイル */' +
+      '.streak-badge{display:inline-flex;align-items:center;gap:6px;margin:12px auto;padding:8px 16px;background:linear-gradient(135deg, #1e293b, #0f172a);border:1px solid #f59e0b;border-radius:20px;color:#f59e0b;font-weight:700;font-size:0.95rem;box-shadow:0 4px 12px rgba(245,158,11,0.15)}' +
       '</style>';
     html = html.replace('</head>', additions + '</head>');
     
@@ -64,6 +67,71 @@
       'function getDb() { const apps = getApps(); return apps.length ? getFirestore(apps[0], "detox-smartphone-date2") : null; }' +
       'function localDateKey(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }' +
       'function isValidWeeklyGoals(v) { return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]) >= 1 && Number(v[d]) <= 1440); }' +
+      'function readWeeklyGoals() {' +
+      '  const fallback = 120;' +
+      '  try {' +
+      '    const saved = JSON.parse(localStorage.getItem("detox-smartphone-weekly-goal-minutes-v1") || "null");' +
+      '    if (isValidWeeklyGoals(saved)) return Object.fromEntries(WEEKDAYS.map((_, day) => [day, Number(saved[day])]));' +
+      '  } catch (_) {}' +
+      '  return Object.fromEntries(WEEKDAYS.map((_, day) => [day, fallback]));' +
+      '}' +
+      'function calculateStreak(history, weeklyGoals) {' +
+      '  if (!history || !Array.isArray(history)) return 0;' +
+      '  const dailyMinutes = {};' +
+      '  history.forEach(session => {' +
+      '    if (Number.isFinite(session?.finishedAt) && Number.isFinite(session?.elapsed) && session.elapsed >= 60000) {' +
+      '      const dateKey = localDateKey(new Date(session.finishedAt));' +
+      '      dailyMinutes[dateKey] = (dailyMinutes[dateKey] || 0) + session.elapsed;' +
+      '    }' +
+      '  });' +
+      '  let streak = 0;' +
+      '  let d = new Date();' +
+      '  let todayChecked = false;' +
+      '  while (true) {' +
+      '    const dateKey = localDateKey(d);' +
+      '    const dayOfWeek = d.getDay();' +
+      '    const goalMins = weeklyGoals ? Number(weeklyGoals[dayOfWeek] || 120) : 120;' +
+      '    const totalMins = Math.floor((dailyMinutes[dateKey] || 0) / 60000);' +
+      '    const achieved = totalMins >= goalMins;' +
+      '    if (achieved) {' +
+      '      streak++;' +
+      '      d.setDate(d.getDate() - 1);' +
+      '      todayChecked = true;' +
+      '    } else {' +
+      '      if (!todayChecked && dateKey === localDateKey(new Date())) {' +
+      '        d.setDate(d.getDate() - 1);' +
+      '        todayChecked = true;' +
+      '        continue;' +
+      '      }' +
+      '      break;' +
+      '    }' +
+      '  }' +
+      '  return streak;' +
+      '}' +
+      'function updateStreakUI() {' +
+      '  let badge = document.getElementById("streakBadge");' +
+      '  const timerContainer = document.querySelector("#timerScreen") || document.querySelector("#timerSection") || document.querySelector(".timer-card") || document.querySelector("main");' +
+      '  if (!badge && timerContainer) {' +
+      '    badge = document.createElement("div");' +
+      '    badge.id = "streakBadge";' +
+      '    badge.className = "streak-badge";' +
+      '    badge.innerHTML = "🔥 <span id=\\"streakCount\\">0</span> 日連続目標達成！";' +
+      '    const timerDisplay = document.getElementById("timerDisplay") || timerContainer.querySelector("h2, h1");' +
+      '    if (timerDisplay) timerDisplay.before(badge);' +
+      '    else timerContainer.prepend(badge);' +
+      '  }' +
+      '  const countEl = document.getElementById("streakCount");' +
+      '  if (countEl) {' +
+      '    try {' +
+      '      const history = JSON.parse(localStorage.getItem("detox-phone-off-history-v1") || "[]");' +
+      '      const goals = readWeeklyGoals();' +
+      '      countEl.textContent = calculateStreak(history, goals);' +
+      '    } catch (e) { countEl.textContent = "0"; }' +
+      '  }' +
+      '}' +
+      'window.addEventListener("storage", updateStreakUI);' +
+      'setInterval(updateStreakUI, 30000);' +
+      'setTimeout(updateStreakUI, 500);' +
       'function aggregateDailyMinutes(entries, daysCount = 7) {' +
       '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
       '  const totalsMs = new Map();' +
@@ -194,8 +262,10 @@
       '    if (el.textContent.trim() === "履歴を見る") el.textContent = "詳細を見る";' +
       '  });' +
       '  fixOwnChartGoalLines();' +
+      '  updateStreakUI();' +
       '}).observe(document.body, { childList: true, subtree: true });' +
       'fixOwnChartGoalLines();' +
+      'updateStreakUI();' +
       sClose;
 
     html = html.replace(/<\/body\s*>/i, bootScript + moduleScripts + '</body>');
