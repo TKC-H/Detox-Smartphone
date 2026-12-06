@@ -10,7 +10,7 @@
 <p id="loadingStatus" role="status" aria-live="polite">アプリを読み込んでいます…</p>
 <script>
 (async () => {
-  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html";
+  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html?t=" + Date.now();
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
   try {
