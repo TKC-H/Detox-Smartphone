@@ -22,19 +22,19 @@ import {
     Object.assign(modal.style, {
       position: "fixed",
       inset: "0",
-      zIndex: "9999",
-      background: "rgba(0, 0, 0, 0.72)",
-      display: "none",
+      zIndex: "99999",
+      background: "rgba(0, 0, 0, 0.75)",
+      display: "flex",
       alignItems: "center",
       justifyContent: "center",
       padding: "16px"
     });
 
     modal.innerHTML = `
-      <div style="width:100%; max-width:520px; max-height:88vh; overflow-y:auto; background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:14px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+      <div id="friendDetailContent" style="width:100%; max-width:520px; max-height:88vh; overflow-y:auto; background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:14px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
           <h3 id="friendDetailTitle" style="margin:0; font-size:18px;">フレンド詳細</h3>
-          <button type="button" id="closeFriendDetail" style="background:#334155; color:#f8fafc; border:0; border-radius:8px; padding:6px 12px; cursor:pointer;">閉じる</button>
+          <button type="button" id="closeFriendDetail" style="width:auto; background:#334155; color:#f8fafc; border:0; border-radius:8px; padding:6px 12px; cursor:pointer;">閉じる</button>
         </div>
         <div id="friendDetailBody" style="font-size:14px; line-height:1.6;">読み込み中...</div>
       </div>
@@ -48,6 +48,17 @@ import {
       if (e.target === modal) modal.style.display = "none";
     });
     return modal;
+  }
+
+  // フレンドのグラフ目標オレンジラインが見切れないようにする調整関数
+  function fixChartGoalLines(container) {
+    if (!container) return;
+    container.querySelectorAll("div[style*='dashed']").forEach(line => {
+      const bottomVal = parseFloat(line.style.bottom);
+      if (!Number.isNaN(bottomVal) && bottomVal >= 95) {
+        line.style.bottom = "calc(100% - 3px)";
+      }
+    });
   }
 
   window.openFriendDetail = async function (friendUid, friendName = "フレンド") {
@@ -91,7 +102,6 @@ import {
     `;
 
     try {
-      // 履歴非公開の判定を強化 (profiles および user settings の両方を確認)
       let isPrivate = false;
       try {
         const profileSnap = await getDoc(doc(firestore, "profiles", friendUid));
@@ -111,7 +121,6 @@ import {
         } catch(_) {}
       }
 
-      // 非公開の場合はグラフを出さずにメッセージを表示
       if (isPrivate) {
         bodyEl.innerHTML = `
           ${goalsHtml}
@@ -157,6 +166,7 @@ import {
           ${recentListHtml}
         </div>
       `;
+      setTimeout(() => fixChartGoalLines(bodyEl), 50);
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
       bodyEl.innerHTML = `
@@ -168,14 +178,13 @@ import {
     }
   };
 
-  // 「詳細を見る」ボタンが無反応になる問題を解消するための堅牢なクリックイベント
   document.addEventListener("click", event => {
     const btn = event.target.closest("button, a, [data-friend-uid]");
     if (!btn) return;
     const text = btn.textContent ? btn.textContent.trim() : "";
     const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
 
-    if (friendUid || text.includes("履歴を見る") || text.includes("詳細を見る")) {
+    if (friendUid || text.includes("履歴を見る") || text.includes("詳細を見る") || text.includes("詳細")) {
       event.preventDefault();
       event.stopPropagation();
       
@@ -193,4 +202,5 @@ import {
       }
     }
   }, true);
+})();  
 })();
