@@ -22,6 +22,9 @@
     .goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}
     #friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:none;align-items:center;justify-content:center;padding:16px}
     #friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+    .calendar-day { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 4px; text-align: center; font-size: 12px; }
+    .friend-item { display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -32,19 +35,28 @@
     
     <div id="settingsScreen" class="card">
       <h2 id="settingsHeading">設定</h2>
+      <div class="goal-card">
+        <h3>一日のデトックス目標</h3>
+        <p>曜日ごとに目標時間を設定できます。</p>
+        <div class="goal-controls">
+          <label>目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" value="120"></label>
+          <button id="saveDailyGoal" type="button">目標を保存</button>
+        </div>
+        <p id="goalStatus"></p>
+      </div>
     </div>
 
     <div class="card">
       <h2 id="historyHeading">計測履歴</h2>
       <p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。</p>
-      <div id="calendarGrid"></div>
-      <div id="historyList"></div>
+      <div id="calendarGrid" class="calendar-grid"></div>
+      <div id="historyList" style="margin-top:12px;"></div>
     </div>
 
     <div id="friendsSection" class="card">
       <h2>フレンド</h2>
       <div id="friendsList">
-        <!-- フレンド一覧がここに描画されます -->
+        <p style="color: #94a3b8; font-size: 13px;">フレンド情報を読み込んでいます...</p>
       </div>
     </div>
   </div>
@@ -60,14 +72,12 @@
     </div>
   </div>
 
-  <!-- スタンドアロンのメイン処理スクリプト -->
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-    import { getAuth } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-    
     const firebaseConfig = {
       apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
       authDomain: "detox-smartphone.firebaseapp.com",
@@ -126,7 +136,7 @@
       </div>`;
     }
 
-    // モーダル制御とイベントのバインド
+    // モーダル制御
     const modal = document.getElementById("friendDetailModal");
     const closeBtn = document.getElementById("closeFriendDetail");
     if (closeBtn) closeBtn.addEventListener("click", () => modal.style.display = "none");
@@ -153,7 +163,6 @@
         WEEKDAYS.map((day, idx) => `<div style="background:#1e293b;padding:6px 2px;border-radius:6px;"><div style="font-size:11px;color:#94a3b8;">${day}</div><div style="font-size:12px;font-weight:600;color:#38bdf8;">${weeklyGoals[idx]}分</div></div>`).join("") + `</div></div>`;
 
       try {
-        // プライバシー設定のチェック（profiles と users/{uid}/profile/settings の両方に対応）
         let isPrivate = false;
         try {
           const profileSnap = await getDoc(doc(firestore, "profiles", friendUid));
@@ -173,7 +182,6 @@
           } catch(_) {}
         }
 
-        // 非公開の場合はグラフを表示せず、メッセージのみを表示する
         if (isPrivate) {
           bodyEl.innerHTML = goalsHtml + `<div style="padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;">このユーザーはアカウント設定で履歴を公開していません。<br><span style="color:#94a3b8;font-size:12px;">（目標時間のみ表示しています）</span></div>`;
           return;
@@ -201,7 +209,35 @@
       }
     };
 
-    // クリックイベントのリスナー（「詳細を見る」「履歴を見る」などのボタン・リンクを確実にとらえる）
+    // フレンド一覧の読み込みとボタンイベント設定
+    onAuthStateChanged(auth, async user => {
+      if (!user) return;
+      try {
+        const friendsListEl = document.getElementById("friendsList");
+        const friendsSnap = await getDocs(collection(firestore, "users", user.uid, "friends"));
+        if (friendsSnap.empty) {
+          friendsListEl.innerHTML = `<p style="color: #94a3b8; font-size: 13px;">登録されているフレンドはありません。</p>`;
+          return;
+        }
+        let html = "";
+        for (const fDoc of friendsSnap.docs) {
+          const fData = fDoc.data();
+          const friendUid = fData.friendUid || fDoc.id;
+          const friendName = fData.name || "フレンド";
+          html += `
+            <div class="friend-item">
+              <span>${friendName}</span>
+              <button type="button" data-friend-uid="${friendUid}" data-friend-name="${friendName}" style="background:#38bdf8; color:#082f49; border:0; border-radius:8px; padding:6px 12px; font-weight:600; font-size:12px;">詳細を見る</button>
+            </div>
+          `;
+        }
+        friendsListEl.innerHTML = html;
+      } catch (e) {
+        console.warn("フレンド一覧の取得に失敗しました", e);
+      }
+    });
+
+    // 「詳細を見る」ボタンのグローバルクリックハンドラ
     window.addEventListener("click", e => {
       const btn = e.target.closest("button, a, [data-friend-uid]");
       if (!btn) return;
@@ -210,32 +246,10 @@
 
       if (friendUid || text.includes("履歴を見る") || text.includes("詳細を見る")) {
         e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
-        const card = btn.closest(".friend-item, div, li");
         let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
-        if (name === "フレンド" && card) {
-          const nameEl = card.querySelector("span, strong, div, h4");
-          if (nameEl) name = nameEl.textContent.trim();
+        if (friendUid) {
+          window.openFriendDetail(friendUid, name);
         }
-        (async () => {
-          let targetUid = friendUid;
-          if (!targetUid) {
-            const snap = await getDocs(collection(firestore, "profiles"));
-            snap.forEach(docSnap => {
-              if (docSnap.data().name === name) targetUid = docSnap.id;
-            });
-          }
-          if (!targetUid) {
-            const userSnap = await getDocs(collection(firestore, "users"));
-            userSnap.forEach(docSnap => {
-              if (docSnap.id === name || docSnap.data().name === name) targetUid = docSnap.id;
-            });
-          }
-          if (targetUid) {
-            window.openFriendDetail(targetUid, name);
-          } else {
-            alert("フレンドのUIDを取得できませんでした (" + name + ")");
-          }
-        })();
       }
     }, true);
   </script>
