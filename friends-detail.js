@@ -50,18 +50,21 @@ import {
     return modal;
   }
 
-  // フレンドのグラフ目標オレンジラインが見切れないようにする調整関数
   function fixChartGoalLines(container) {
     if (!container) return;
     container.querySelectorAll("div[style*='dashed']").forEach(line => {
       const bottomVal = parseFloat(line.style.bottom);
-      if (!Number.isNaN(bottomVal) && bottomVal >= 95) {
-        line.style.bottom = "calc(100% - 3px)";
+      if (!Number.isNaN(bottomVal) && bottomVal >= 85) {
+        line.style.bottom = "80%";
       }
     });
   }
 
   window.openFriendDetail = async function (friendUid, friendName = "フレンド") {
+    if (!friendUid) {
+      console.warn("Friend UID is missing");
+      return;
+    }
     const modal = getOrCreateModal();
     const titleEl = modal.querySelector("#friendDetailTitle");
     const bodyEl = modal.querySelector("#friendDetailBody");
@@ -178,11 +181,12 @@ import {
     }
   };
 
+  // 複数アカウントやタブ切り替え時でも確実に応答するイベントリスナー
   document.addEventListener("click", event => {
     const btn = event.target.closest("button, a, [data-friend-uid]");
     if (!btn) return;
     const text = btn.textContent ? btn.textContent.trim() : "";
-    const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
+    let friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
 
     if (friendUid || text.includes("履歴を見る") || text.includes("詳細を見る") || text.includes("詳細")) {
       event.preventDefault();
@@ -190,6 +194,10 @@ import {
       
       const card = btn.closest(".friend-item, div, li");
       let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
+      if (!friendUid && card) {
+        const uidEl = card.querySelector("[data-friend-uid]");
+        if (uidEl) friendUid = uidEl.dataset.friendUid || uidEl.getAttribute("data-friend-uid");
+      }
       if (name === "フレンド" && card) {
         const nameEl = card.querySelector("span, strong, div, h4");
         if (nameEl) name = nameEl.textContent.trim();
@@ -197,8 +205,6 @@ import {
 
       if (friendUid) {
         window.openFriendDetail(friendUid, name);
-      } else {
-        console.warn("Friend UID not found on button");
       }
     }
   }, true);
