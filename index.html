@@ -30,12 +30,23 @@
     #goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}
     .goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}
     
+    .install-guide{position:relative;padding:18px;margin:18px 0;border:1px solid #334155;border-radius:16px;background:#1e293b;text-align:left}
+    .install-guide p{color:#cbd5e1;line-height:1.6}
+    .dismiss-install-guide{position:absolute;right:8px;top:8px;width:40px;min-height:40px;background:transparent;border:0;color:#94a3b8;font-size:20px;cursor:pointer;}
+    .bedtime-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:10px;}
+    .bedtime-controls label{display:grid;gap:8px}
+    .bedtime-controls input[type=time]{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}
+    .bedtime-enabled{display:flex!important;align-items:center;gap:10px!important}
+    .bedtime-enabled input{width:20px;height:20px}
+
     /* モーダル */
     #friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:none;align-items:center;justify-content:center;padding:16px}
     #friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
     
     .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
     .calendar-day { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 4px; text-align: center; font-size: 12px; }
+    .calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}
+    .calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}
     .friend-item { display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
   </style>
 </head>
@@ -47,13 +58,22 @@
     <div id="screenTimer" class="screen active">
       <div id="status" class="card">準備完了</div>
       <button id="startButton" type="button" style="width:100%; min-height:52px; margin-bottom:16px; background:#38bdf8; color:#082f49; border:0; border-radius:12px; font-weight:700; font-size:1rem;">デトックスを開始</button>
+      
+      <!-- ホーム画面追加ガイド -->
+      <aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading" hidden>
+        <button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button>
+        <h3 id="installGuideHeading" style="margin-top:0; font-size:1rem;">ホーム画面に追加して、アプリとして使いましょう</h3>
+        <p style="font-size:0.9rem;">ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p>
+        <p id="installHelp" style="font-size:0.9rem;">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）から「ホーム画面に追加」を選んでください。</p>
+        <button id="installAppButton" type="button" hidden style="margin-top:8px; padding:8px 16px; background:#38bdf8; color:#082f49; border:0; border-radius:8px; font-weight:600;">アプリをインストール</button>
+      </aside>
     </div>
 
     <!-- 2. 履歴画面 -->
     <div id="screenHistory" class="screen">
       <div class="card">
         <h2>計測履歴</h2>
-        <p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。</p>
+        <p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。就寝時間帯は計測・記録から除外されます。</p>
         <div id="calendarGrid" class="calendar-grid"></div>
         <div id="historyList" style="margin-top:12px;"></div>
       </div>
@@ -73,6 +93,8 @@
     <div id="screenSettings" class="screen">
       <div class="card">
         <h2>設定</h2>
+        
+        <!-- 目標設定 -->
         <div class="goal-card">
           <h3>一日のデトックス目標</h3>
           <p>曜日ごとに目標時間を設定できます。</p>
@@ -82,6 +104,20 @@
           </div>
           <p id="goalStatus"></p>
         </div>
+
+        <!-- 就寝時間設定 -->
+        <div class="card" style="margin-top: 16px; background: #0f172a;">
+          <h3>就寝時間帯の設定</h3>
+          <p style="font-size: 0.85rem; color: #94a3b8;">就寝時間帯は計測から除外され、タイマーも制限されます。</p>
+          <div class="bedtime-controls">
+            <label class="bedtime-enabled"><input type="checkbox" id="bedtimeEnabled"> 有効にする</label>
+            <label>就寝時間 <input type="time" id="bedtimeTime" value="23:00"></label>
+            <label>起床時間 <input type="time" id="wakeTime" value="07:00"></label>
+          </div>
+          <button id="saveBedtime" type="button" style="margin-top: 12px; width: 100%; min-height: 40px; background: #334155; color: #f8fafc; border: 0; border-radius: 8px; font-weight: 600;">就寝設定を保存</button>
+          <p id="bedtimeStatus" style="font-size: 0.85rem; color: #38bdf8; margin-top: 8px;"></p>
+        </div>
+
       </div>
     </div>
   </div>
@@ -108,7 +144,7 @@
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, collection, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
     const firebaseConfig = {
@@ -136,12 +172,75 @@
       });
     });
 
+    // 就寝時間ロジック
+    const BEDTIME_KEY = "detox-smartphone-bedtime-v1";
+    function getBedtimeSettings() {
+      try {
+        const v = JSON.parse(localStorage.getItem(BEDTIME_KEY) || "null");
+        return v && v.enabled && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.bedtime) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.wakeTime) ? v : null;
+      } catch(_) { return null; }
+    }
+    function bedtimeMinutes(value) {
+      const [h, m] = value.split(":").map(Number);
+      return h * 60 + m;
+    }
+    function isBedtimeAt(timestamp) {
+      const b = getBedtimeSettings();
+      if (!b) return false;
+      const d = new Date(timestamp), minute = d.getHours() * 60 + d.getMinutes();
+      const start = bedtimeMinutes(b.bedtime), end = bedtimeMinutes(b.wakeTime);
+      return start === end ? false : start < end ? minute >= start && minute < end : minute >= start || minute < end;
+    }
+
+    // 就寝設定UIの初期化と保存
+    const savedBedtime = JSON.parse(localStorage.getItem(BEDTIME_KEY) || "null");
+    if (savedBedtime) {
+      document.getElementById("bedtimeEnabled").checked = !!savedBedtime.enabled;
+      if (savedBedtime.bedtime) document.getElementById("bedtimeTime").value = savedBedtime.bedtime;
+      if (savedBedtime.wakeTime) document.getElementById("wakeTime").value = savedBedtime.wakeTime;
+    }
+    document.getElementById("saveBedtime").addEventListener("click", () => {
+      const data = {
+        enabled: document.getElementById("bedtimeEnabled").checked,
+        bedtime: document.getElementById("bedtimeTime").value,
+        wakeTime: document.getElementById("wakeTime").value
+      };
+      localStorage.setItem(BEDTIME_KEY, JSON.stringify(data));
+      const st = document.getElementById("bedtimeStatus");
+      st.textContent = "就寝時間を保存しました。";
+      setTimeout(() => st.textContent = "", 3000);
+    });
+
+    // スタートボタンの就寝時間ガード
+    const startBtn = document.getElementById("startButton");
+    const statusEl = document.getElementById("status");
+    if (startBtn) {
+      startBtn.addEventListener("click", e => {
+        if (isBedtimeAt(Date.now())) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (statusEl) statusEl.textContent = "就寝時間帯のため計測できません。起床時間以降に開始してください。";
+        }
+      }, true);
+    }
+
+    // インストールガイド制御
+    const guide = document.getElementById("installGuide"), installBtn = document.getElementById("installAppButton"), closeGuide = document.getElementById("dismissInstallGuide"), helpEl = document.getElementById("installHelp");
+    const dismissedKey = "detox-smartphone-install-guide-dismissed-v1";
+    let deferredPrompt;
+    const isStandalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (guide && !isStandalone && !localStorage.getItem(dismissedKey)) guide.hidden = false;
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent) && helpEl) helpEl.textContent = "追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";
+    if (closeGuide) closeGuide.addEventListener("click", () => { localStorage.setItem(dismissedKey, "dismissed"); if(guide) guide.hidden = true; });
+    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; if(installBtn) installBtn.hidden = false; });
+    if (installBtn) installBtn.addEventListener("click", async () => { if(!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; installBtn.hidden = true; });
+
     function isValidWeeklyGoals(v) {
       return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]) >= 1 && Number(v[d]) <= 1440);
     }
 
     function aggregateDailyMinutes(entries, daysCount = 7) {
-      const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);
+      const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000 && !isBedtimeAt(e.finishedAt));
       const totalsMs = new Map();
       for (const e of validEntries) {
         const d = new Date(e.finishedAt);
@@ -308,7 +407,6 @@
           const fData = fDoc.data();
           const friendUid = fData.friendUid || fDoc.id;
           
-          // フレンドの名前を正しく取得（name, friendName, userName、またはprofilesから取得を試みる）
           let friendName = fData.name || fData.friendName || fData.userName;
           if (!friendName) {
             try {
@@ -331,7 +429,7 @@
       }
     });
 
-    // 「詳細を見る」ボタンの強固なクリックハンドラ
+    // 「詳細を見る」ボタンのクリックハンドラ
     window.addEventListener("click", e => {
       const btn = e.target.closest("button, a, [data-friend-uid]");
       if (!btn) return;
