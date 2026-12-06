@@ -139,7 +139,7 @@
       'window.addEventListener("storage", updateStreakUI);' +
       'setTimeout(updateStreakUI, 300);' +
 
-      // --- 5秒水平＆操作検知 ＆ うっすら暗転タイマー制御ロジック ---
+      // --- 5秒水平置きスタート ＆ サイト滞在型計測制御ロジック ---
       'let levelingInterval = null;' +
       'let activeOrientHandler = null;' +
       'let levelingSecondsLeft = 5;' +
@@ -292,7 +292,7 @@
       '  window.session.elapsed = elapsedMs;' +
       '  window.session.finishedAt = Date.now();' +
 
-      '  // 確実にLocalStorageの履歴リストへ保存' +
+      '  // 確実にLocalStorageの履歴リストへ保存し、アプリ全体＆グラフ・目標と同期させる' +
       '  if (elapsedMs >= 60000) {' +
       '    try {' +
       '      const history = JSON.parse(localStorage.getItem("detox-phone-off-history-v1") || "[]");' +
@@ -350,6 +350,8 @@
       '    "<div style=\\"display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding-top:8px;\\">" + barsHtml + "</div></div>";' +
       '}' +
       'function fixOwnChartGoalLines() {' +
+      '  document.querySelectorAll("div").forEach(el => {' +
+      '    const bootScript = ...' +
       '  document.querySelectorAll("div").forEach(el => {' +
       '    const bt = el.style && el.style.borderTop;' +
       '    if (bt && bt.includes("dashed") && el.style.bottom) {' +
