@@ -5,412 +5,222 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
   <title>デトックスマホ</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; background: #101827; color: #f8fafc; }
+    body { margin: 0; min-height: 100vh; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+    main { width: 100%; max-width: 480px; background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 24px; box-sizing: border-box; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    h1 { font-size: 1.4rem; margin-top: 0; color: #38bdf8; }
+    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 12px; padding: 14px 24px; font: inherit; font-weight: 700; cursor: pointer; width: 100%; margin-top: 16px; }
+    button:active { transform: scale(0.98); }
+    #timerDisplay { font-size: 3rem; font-weight: 800; color: #4ade80; margin: 20px 0; font-variant-numeric: tabular-nums; }
+    #status { font-size: 0.95rem; color: #cbd5e1; line-height: 1.6; min-height: 3em; margin: 16px 0; }
+    .streak-badge { display: inline-flex; align-items: center; gap: 6px; margin: 10px auto; padding: 6px 14px; background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #f59e0b; border-radius: 20px; color: #f59e0b; font-weight: 700; font-size: 0.9rem; }
+    
+    /* 省電力・暗転タイマーモード用スタイル */
+    body.detox-dim-mode { background: #000 !important; color: #444 !important; }
+    body.detox-dim-mode main, body.detox-dim-mode h1, body.detox-dim-mode p, body.detox-dim-mode div:not(#timerDisplay):not(#stopButton) { opacity: 0.03 !important; pointer-events: none; }
+    body.detox-dim-mode #timerDisplay { position: fixed; inset: 0; display: grid; place-content: center; font-size: 4rem; color: #22c55e; background: #000; z-index: 99998; opacity: 1 !important; }
+    body.detox-dim-mode #stopButton { position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%); z-index: 99999; opacity: 0.85 !important; width: 80%; max-width: 300px; pointer-events: auto !important; background: #ef4444; color: #fff; }
+  </style>
 </head>
 <body>
-<p id="loadingStatus" role="status" aria-live="polite">アプリを読み込んでいます…</p>
-<script>
-(async () => {
-  const sourceUrl = "https://raw.githubusercontent.com/TKC-H/Detox-Smartphone/2e8665f6c4922bf80c296be2ccf097286dc2f402/index.html";
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(sourceUrl, { cache: "no-store", signal: controller.signal });
-    if (!response.ok) throw new Error(`アプリの読み込みに失敗しました (${response.status})`);
-    let html = await response.text();
+  <main>
+    <div id="streakBadge" class="streak-badge">🔥 <span id="streakCount">0</span> 日連続目標達成！</div>
+    <h1>デトックスマホ</h1>
+    <div id="timerDisplay">00:00:00</div>
+    <p id="status">「スタート」を押して、スマホを平らなところに置いてください。</p>
+    <button id="startButton" type="button">スタート</button>
+  </main>
 
-    const finishMarker = 'function finishSession(){if(session.state!=="finished"){session.elapsed=Math.max(0,Date.now()-session.startAt);session.state="finished";session.finishedAt=Date.now()}addFinishedSessionToHistory()}';
-    const runningMarker = 'if(session.state==="running"){if(document.visibilityState==="visible")';
-    if (!html.includes(finishMarker) || !html.includes(runningMarker)) throw new Error("タイマー処理コードの形式が想定と異なります");
-    
-    const bedtimeHelpers = 'function bedtimeSettings(){try{const v=JSON.parse(localStorage.getItem("detox-smartphone-bedtime-v1")||"null");return v&&v.enabled&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.bedtime)&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.wakeTime)?v:null}catch(_){return null}}function bedtimeMinutes(value){const[h,m]=value.split(":").map(Number);return h*60+m}function isBedtimeAt(timestamp){const b=bedtimeSettings();if(!b)return false;const d=new Date(timestamp),minute=d.getHours()*60+d.getMinutes(),start=bedtimeMinutes(b.bedtime),end=bedtimeMinutes(b.wakeTime);return start===end?false:start<end?minute>=start&&minute<end:minute>=start||minute<end}function nextBedtimeAt(timestamp){const b=bedtimeSettings();if(!b||isBedtimeAt(timestamp))return null;const d=new Date(timestamp),start=bedtimeMinutes(b.bedtime),candidate=new Date(d.getFullYear(),d.getMonth(),d.getDate(),Math.floor(start/60),start%60,0,0);if(candidate.getTime()<=timestamp)candidate.setDate(candidate.getDate()+1);return candidate.getTime()}';
-    html = html.replace(finishMarker, bedtimeHelpers + 'function finishSession(){if(session.state!=="finished"){const now=Date.now(),started=session.startAt||now,cutoff=nextBedtimeAt(started);session.elapsed=isBedtimeAt(started)?0:Math.max(0,Math.min(now,cutoff||now)-started);session.state="finished";session.finishedAt=isBedtimeAt(started)?now:Math.min(now,cutoff||now)}if(!isBedtimeAt(session.startAt||Date.now())&&session.elapsed>0)addFinishedSessionToHistory();else session.historySaved=true}');
-    html = html.replace(runningMarker, 'if(session.state==="running"){const cutoff=nextBedtimeAt(session.startAt||Date.now());if(isBedtimeAt(Date.now())||(cutoff&&Date.now()>=cutoff)){finishSession();renderTimer();return}if(document.visibilityState==="visible")');
-    html = html.replace('db=getFirestore(app)', 'db=getFirestore(app,"detox-smartphone-date2")');
+  <script>
+    const STORAGE_KEY_HISTORY = "detox-phone-off-history-v1";
+    const STORAGE_KEY_GOAL = "detox-smartphone-weekly-goal-minutes-v1";
+    const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
-    const settingsHeading = '<h2 id="settingsHeading">設定</h2>';
-    const historyHeading = '<h2 id="historyHeading">計測履歴</h2>';
-    if (!html.includes(settingsHeading) || !html.includes(historyHeading)) throw new Error("設定画面または履歴画面が見つかりませんでした");
-    
-    const additions = '<link rel="manifest" href="manifest.webmanifest"><style>' +
-      '.goal-card{margin-top:16px}.goal-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}.goal-controls label{display:grid;gap:8px}' +
-      '.goal-controls input,.goal-controls select{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.goal-controls button{min-width:100px}' +
-      '#goalStatus{min-height:1.5em;margin:10px 0 0;color:#94a3b8;font-size:.88rem;line-height:1.5}.goal-legend{margin:0 0 12px;color:#cbd5e1;font-size:.85rem;line-height:1.6}' +
-      '.install-guide{position:relative;padding:18px;margin:18px 0;border:1px solid #334155;border-radius:16px;background:#1e293b;text-align:left}.install-guide p{color:#cbd5e1;line-height:1.6}.dismiss-install-guide{position:absolute;right:8px;top:8px;width:40px;min-height:40px}' +
-      '.bedtime-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.bedtime-controls label{display:grid;gap:8px}.bedtime-controls input[type=time]{width:100%;min-height:48px;padding:10px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#f8fafc;font:inherit}.bedtime-enabled{display:flex!important;align-items:center;gap:10px!important}.bedtime-enabled input{width:20px;height:20px}' +
-      '.calendar-day.goal-achieved{background:#166534!important;color:#f0fdf4!important}.calendar-day.goal-missed{background:#7f1d1d!important;color:#fef2f2!important}.calendar-day.goal-today-pending{box-shadow:inset 0 0 0 2px #f59e0b!important}' +
-      '#friendDetailModal{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px}' +
-      '#friendDetailContent{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}' +
-      '.streak-badge{display:inline-flex;align-items:center;gap:6px;margin:10px auto;padding:6px 14px;background:linear-gradient(135deg, #1e293b, #0f172a);border:1px solid #f59e0b;border-radius:20px;color:#f59e0b;font-weight:700;font-size:0.9rem;box-shadow:0 4px 12px rgba(245,158,11,0.15)}' +
-      '/* 省電力・暗転タイマーモード用スタイル */' +
-      'body.detox-dim-mode{background:#000 !important; color:#666 !important;}' +
-      'body.detox-dim-mode *:not(#timerDisplay):not(#timerDisplay *):not(#stopButton):not(#stopButton *) { opacity: 0.05 !important; pointer-events: none; }' +
-      'body.detox-dim-mode #timerDisplay { position: fixed; inset: 0; display: grid; place-content: center; font-size: 3.5rem; color: #22c55e; background: #000; z-index: 99998; opacity: 1 !important; }' +
-      'body.detox-dim-mode #stopButton { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 99999; opacity: 0.8 !important; pointer-events: auto !important; }' +
-      '</style>';
-    html = html.replace('</head>', additions + '</head>');
-    
-    const guide = '<aside class="install-guide" id="installGuide" aria-labelledby="installGuideHeading"><button class="dismiss-install-guide" id="dismissInstallGuide" type="button" aria-label="インストール案内を閉じる">×</button><h3 id="installGuideHeading">ホーム画面に追加して、アプリとして使いましょう</h3><p>ホーム画面に追加すると、次回からアイコンをタップしてすぐに開けます。</p><p id="installHelp">追加方法：ブラウザーのメニュー（⋮ または共有ボタン）から「ホーム画面に追加」を選んでください。</p><button id="installAppButton" type="button" hidden>アプリをインストール</button></aside>';
-    const goals = '<div class="settings-card goal-card"><h3>一日のデトックス目標</h3><p>曜日ごとに目標時間を設定できます。Googleログインするとクラウドに同期されます。</p><div class="goal-controls"><label>目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" inputmode="numeric"></label><button id="saveDailyGoal" type="button">目標を保存</button></div><p id="goalStatus" role="status" aria-live="polite"></p></div>';
-    html = html.replace(settingsHeading, settingsHeading + guide + goals);
-    html = html.replace(historyHeading, historyHeading + '<p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。就寝時間帯は計測・記録から除外されます。当日未達成の日は橙枠、達成したら緑枠になります。</p>');
+    let session = { state: "idle", startAt: 0, elapsed: 0 };
+    let levelingInterval = null;
+    let timerInterval = null;
+    let activeOrientHandler = null;
 
-    const sOpen = '<' + 'script';
-    const sClose = '</' + 'script>';
+    function localDateKey(date) {
+      return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+    }
 
-    const bootScript = sOpen + '>' +
-      '(()=>{const key="detox-smartphone-bedtime-v1";function settings(){try{return JSON.parse(localStorage.getItem(key)||"null")}catch(_){return null}}function minutes(s){if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(s||""))return null;const[h,m]=s.split(":").map(Number);return h*60+m}function asleep(){const b=settings();if(!b||!b.enabled)return false;const a=minutes(b.bedtime),w=minutes(b.wakeTime),n=new Date(),now=n.getHours()*60+n.getMinutes();if(a===null||w===null||a===w)return false;return a<w?now>=a&&now<w:now>=a||now<w}const start=document.getElementById("startButton");if(start)start.addEventListener("click",event=>{if(asleep()){event.preventDefault();event.stopImmediatePropagation();const s=document.getElementById("status");if(s)s.textContent="就寝時間帯のため計測できません。起床時間以降に開始してください。"}},true);const guide=document.getElementById("installGuide"),button=document.getElementById("installAppButton"),close=document.getElementById("dismissInstallGuide"),help=document.getElementById("installHelp"),dismissed="detox-smartphone-install-guide-dismissed-v1";let installEvent;const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;const hide=()=>{if(guide)guide.hidden=true};try{if(localStorage.getItem(dismissed))hide()}catch(_){}if(installed())hide();if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&help)help.textContent="追加方法：Safariの共有ボタンをタップし、「ホーム画面に追加」を選んでください。";if(close)close.addEventListener("click",()=>{try{localStorage.setItem(dismissed,"dismissed")}catch(_){}hide()});window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installEvent=event;if(button)button.hidden=false});if(button)button.addEventListener("click",async()=>{if(!installEvent)return;installEvent.prompt();await installEvent.userChoice;installEvent=null;button.hidden=true});window.addEventListener("appinstalled",hide);if("serviceWorker"in navigator)navigator.serviceWorker.register("./service-worker.js").catch(error=>console.warn("オフライン用データを準備できませんでした。",error))})();' +
-      sClose;
+    function readWeeklyGoals() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_GOAL));
+        if (saved && typeof saved === "object") return saved;
+      } catch (_) {}
+      return Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));
+    }
 
-    const moduleScripts =
-      sOpen + ' type="module" src="./daily-goal.js">' + sClose +
-      sOpen + ' type="module" src="./bedtime.js">' + sClose +
-      sOpen + ' type="module">' +
-      'import { getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";' +
-      'import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";' +
-      'const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];' +
-      'function getDb() { const apps = getApps(); return apps.length ? getFirestore(apps[0], "detox-smartphone-date2") : null; }' +
-      'function localDateKey(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }' +
-      'function isValidWeeklyGoals(v) { return v && typeof v === "object" && !Array.isArray(v) && WEEKDAYS.every((_, d) => Number.isInteger(Number(v[d])) && Number(v[d]) >= 1 && Number(v[d]) <= 1440); }' +
-      'function readWeeklyGoals() {' +
-      '  const fallback = 120;' +
-      '  try {' +
-      '    const saved = JSON.parse(localStorage.getItem("detox-smartphone-weekly-goal-minutes-v1") || "null");' +
-      '    if (isValidWeeklyGoals(saved)) return Object.fromEntries(WEEKDAYS.map((_, day) => [day, Number(saved[day])]));' +
-      '  } catch (_) {}' +
-      '  return Object.fromEntries(WEEKDAYS.map((_, day) => [day, fallback]));' +
-      '}' +
-      'function calculateStreak(history, weeklyGoals) {' +
-      '  if (!history || !Array.isArray(history)) return 0;' +
-      '  const dailyMinutes = {};' +
-      '  history.forEach(session => {' +
-      '    if (Number.isFinite(session?.finishedAt) && Number.isFinite(session?.elapsed) && session.elapsed >= 60000) {' +
-      '      const dateKey = localDateKey(new Date(session.finishedAt));' +
-      '      dailyMinutes[dateKey] = (dailyMinutes[dateKey] || 0) + session.elapsed;' +
-      '    }' +
-      '  });' +
-      '  let streak = 0;' +
-      '  let d = new Date();' +
-      '  let todayChecked = false;' +
-      '  while (true) {' +
-      '    const dateKey = localDateKey(d);' +
-      '    const dayOfWeek = d.getDay();' +
-      '    const goalMins = weeklyGoals ? Number(weeklyGoals[dayOfWeek] || 120) : 120;' +
-      '    const totalMins = Math.floor((dailyMinutes[dateKey] || 0) / 60000);' +
-      '    const achieved = totalMins >= goalMins;' +
-      '    if (achieved) {' +
-      '      streak++;' +
-      '      d.setDate(d.getDate() - 1);' +
-      '      todayChecked = true;' +
-      '    } else {' +
-      '      if (!todayChecked && dateKey === localDateKey(new Date())) {' +
-      '        d.setDate(d.getDate() - 1);' +
-      '        todayChecked = true;' +
-      '        continue;' +
-      '      }' +
-      '      break;' +
-      '    }' +
-      '  }' +
-      '  return streak;' +
-      '}' +
-      'function updateStreakUI() {' +
-      '  let badge = document.getElementById("streakBadge");' +
-      '  if (!badge) {' +
-      '    badge = document.createElement("div");' +
-      '    badge.id = "streakBadge";' +
-      '    badge.className = "streak-badge";' +
-      '    badge.innerHTML = "🔥 <span id=\\"streakCount\\">0</span> 日連続目標達成！";' +
-      '    const startBtn = document.getElementById("startButton");' +
-      '    if (startBtn && startBtn.parentElement) {' +
-      '      startBtn.parentElement.insertBefore(badge, startBtn);' +
-      '    } else {' +
-      '      document.body.prepend(badge);' +
-      '    }' +
-      '  }' +
-      '  const countEl = document.getElementById("streakCount");' +
-      '  if (countEl) {' +
-      '    try {' +
-      '      const history = JSON.parse(localStorage.getItem("detox-phone-off-history-v1") || "[]");' +
-      '      const goals = readWeeklyGoals();' +
-      '      countEl.textContent = calculateStreak(history, goals);' +
-      '    } catch (e) { countEl.textContent = "0"; }' +
-      '  }' +
-      '}' +
-      'window.addEventListener("storage", updateStreakUI);' +
-      'setTimeout(updateStreakUI, 300);' +
+    function calculateStreak() {
+      try {
+        const history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || "[]");
+        const goals = readWeeklyGoals();
+        const dailyMinutes = {};
+        history.forEach(s => {
+          if (s.finishedAt && s.elapsed >= 60000) {
+            const k = localDateKey(new Date(s.finishedAt));
+            dailyMinutes[k] = (dailyMinutes[k] || 0) + s.elapsed;
+          }
+        });
+        let streak = 0, d = new Date(), todayChecked = false;
+        while (true) {
+          const k = localDateKey(d);
+          const goal = Number(goals[d.getDay()] || 120);
+          const total = Math.floor((dailyMinutes[k] || 0) / 60000);
+          if (total >= goal) {
+            streak++; d.setDate(d.getDate() - 1); todayChecked = true;
+          } else {
+            if (!todayChecked && k === localDateKey(new Date())) {
+              d.setDate(d.getDate() - 1); todayChecked = true; continue;
+            }
+            break;
+          }
+        }
+        return streak;
+      } catch (_) { return 0; }
+    }
 
-      // --- 新方式の水平・接触検知＆省電力タイマー制御ロジック ---
-      'let levelingInterval = null;' +
-      'let initialBeta = null;' +
-      'let initialGamma = null;' +
-      'let levelingSecondsLeft = 10;' +
-      'let isLeveling = false;' +
+    function updateStreakDisplay() {
+      const el = document.getElementById("streakCount");
+      if (el) el.textContent = calculateStreak();
+    }
 
-      'function setupSmartDetoxTimer() {' +
-      '  const startBtn = document.getElementById("startButton");' +
-      '  const statusEl = document.getElementById("status") || document.createElement("p");' +
-      '  if (!document.getElementById("status") && startBtn) {' +
-      '    statusEl.id = "status";' +
-      '    startBtn.before(statusEl);' +
-      '  }' +
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
 
-      '  if (!startBtn) return;' +
+    function renderTimer() {
+      const display = document.getElementById("timerDisplay");
+      if (session.state === "running") {
+        display.textContent = formatTime(Date.now() - session.startAt);
+      } else if (session.state === "finished") {
+        display.textContent = formatTime(session.elapsed);
+      } else {
+        display.textContent = "00:00:00";
+      }
+    }
 
-      '  // 既存のイベントをクローンして置き換え' +
-      '  const newBtn = startBtn.cloneNode(true);' +
-      '  startBtn.parentNode.replaceChild(newBtn, startBtn);' +
+    const startBtn = document.getElementById("startButton");
+    const statusEl = document.getElementById("status");
 
-      '  newBtn.addEventListener("click", async () => {' +
-      '    // iOSなどでDeviceOrientationの許可をリクエストが必要な場合に対応' +
-      '    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {' +
-      '      try { await DeviceOrientationEvent.requestPermission(); } catch(e) {}' +
-      '    }' +
+    startBtn.addEventListener("click", async () => {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch(_) {}
+      }
 
-      '    if (isLeveling) return;' +
-      '    isLeveling = true;' +
-      '    levelingSecondsLeft = 10;' +
-      '    newBtn.disabled = true;' +
-      '    statusEl.textContent = "📱 10秒間、スマホを平らなところに置いて動かさないでください (残り 10秒)";' +
+      startBtn.disabled = true;
+      let secondsLeft = 10;
+      statusEl.textContent = `📱 10秒間、スマホを平らなところに置いて動かさないでください (残り ${secondsLeft}秒)`;
 
-      '    let baseBeta = null;' +
-      '    let baseGamma = null;' +
-      '    let stable = true;' +
+      let baseBeta = null, baseGamma = null, stable = true;
+      const orientHandler = (e) => {
+        if (baseBeta === null) { baseBeta = e.beta; baseGamma = e.gamma; }
+        else if (Math.abs(e.beta - baseBeta) > 4 || Math.abs(e.gamma - baseGamma) > 4) { stable = false; }
+      };
+      window.addEventListener("deviceorientation", orientHandler);
 
-      '    const orientHandler = (e) => {' +
-      '      if (baseBeta === null) {' +
-      '        baseBeta = e.beta;' +
-      '        baseGamma = e.gamma;' +
-      '      } else {' +
-      '        // 1度以上の大きな傾きがあった場合は水平チェック失敗とみなす' +
-      '        if (Math.abs(e.beta - baseBeta) > 3 || Math.abs(e.gamma - baseGamma) > 3) {' +
-      '          stable = false;' +
-      '        }' +
-      '      }' +
-      '    };' +
-      '    window.addEventListener("deviceorientation", orientHandler);' +
+      levelingInterval = setInterval(() => {
+        secondsLeft--;
+        if (!stable || secondsLeft <= 0) {
+          clearInterval(levelingInterval);
+          window.removeEventListener("deviceorientation", orientHandler);
+          startBtn.disabled = false;
+          if (!stable) {
+            statusEl.textContent = "⚠️ スマホが動いたためキャンセルされました。もう一度「スタート」を押してください。";
+          } else {
+            statusEl.textContent = "✨ 水平チェック完了！タイマーをスタートします。";
+            startActualTimer();
+          }
+        } else {
+          statusEl.textContent = `📱 10秒間、スマホを平らなところに置いて動かさないでください (残り ${secondsLeft}秒)`;
+        }
+      }, 1000);
+    });
 
-      '    levelingInterval = setInterval(() => {' +
-      '      levelingSecondsLeft--;' +
-      '      if (!stable || levelingSecondsLeft <= 0) {' +
-      '        clearInterval(levelingInterval);' +
-      '        window.removeEventListener("deviceorientation", orientHandler);' +
-      '        isLeveling = false;' +
-      '        newBtn.disabled = false;' +
-      '        if (!stable) {' +
-      '          statusEl.textContent = "⚠️ スマホが動いたためキャンセルされました。もう一度「スタート」を押してください。";' +
-      '        } else {' +
-      '          statusEl.textContent = "✨ 水平チェック完了！タイマーをスタートします。";' +
-      '          startActualTimer();' +
-      '        }' +
-      '      } else {' +
-      '        statusEl.textContent = `📱 10秒間、スマホを平らなところに置いて動かさないでください (残り ${levelingSecondsLeft}秒)`;' +
-      '      }' +
-      '    }, 1000);' +
-      '  });' +
-      '}' +
+    function startActualTimer() {
+      session.state = "running";
+      session.startAt = Date.now();
+      document.body.classList.add("detox-dim-mode");
 
-      'let activeOrientHandler = null;' +
-      'function startActualTimer() {' +
-      '  // アプリ側の元のスタート処理をトリガー、またはセッションを強制開始' +
-      '  window.session = window.session || {};' +
-      '  window.session.state = "running";' +
-      '  window.session.startAt = Date.now();' +
-      '  if (typeof renderTimer === "function") renderTimer();' +
+      // 省電力モード中の手動停止用ボタンを画面に生成
+      let stopBtn = document.getElementById("stopButton");
+      if (!stopBtn) {
+        stopBtn = document.createElement("button");
+        stopBtn.id = "stopButton";
+        stopBtn.type = "button";
+        stopBtn.textContent = "計測を終了する";
+        stopBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          stopTimerAndSave();
+        });
+        document.body.appendChild(stopBtn);
+      }
+      stopBtn.hidden = false;
 
-      '  // 画面を暗くしてタイマーだけ表示する省電力モードに移行' +
-      '  document.body.classList.add("detox-dim-mode");' +
+      timerInterval = setInterval(renderTimer, 500);
 
-      '  // 1. タップ/クリック検知によるストップ' +
-      '  const stopTrigger = (e) => {' +
-      '    if (e.target.id === "stopButton") return;' +
-      '    stopTimerAndSave();' +
-      '  };' +
-      '  window.addEventListener("pointerdown", stopTrigger, { capture: true });' +
+      // 1. タップ検知
+      const pointerHandler = (e) => {
+        if (e.target.id === "stopButton") return;
+        stopTimerAndSave();
+      };
+      window.addEventListener("pointerdown", pointerHandler, { capture: true });
 
-      '  // 2. 別タブ移動 / バックグラウンド移行検知' +
-      '  const visibilityHandler = () => {' +
-      '    if (document.visibilityState !== "visible") {' +
-      '      stopTimerAndSave();' +
-      '    }' +
-      '  };' +
-      '  document.addEventListener("visibilitychange", visibilityHandler);' +
+      // 2. 別タブ移動検知
+      const visibilityHandler = () => {
+        if (document.visibilityState !== "visible") stopTimerAndSave();
+      };
+      document.addEventListener("visibilitychange", visibilityHandler);
 
-      '  // 3. 水平度の変化（持ち上げなど）検知' +
-      '  let startBeta = null;' +
-      '  let startGamma = null;' +
-      '  activeOrientHandler = (e) => {' +
-      '    if (startBeta === null) {' +
-      '      startBeta = e.beta;' +
-      '      startGamma = e.gamma;' +
-      '    } else {' +
-      '      // 5度以上傾けたら持ち上げたと判定してストップ' +
-      '      if (Math.abs(e.beta - startBeta) > 5 || Math.abs(e.gamma - startGamma) > 5) {' +
-      '        stopTimerAndSave();' +
-      '      }' +
-      '    }' +
-      '  };' +
-      '  window.addEventListener("deviceorientation", activeOrientHandler);' +
+      // 3. 傾き検知
+      let sBeta = null, sGamma = null;
+      activeOrientHandler = (e) => {
+        if (sBeta === null) { sBeta = e.beta; sGamma = e.gamma; }
+        else if (Math.abs(e.beta - sBeta) > 6 || Math.abs(e.gamma - sGamma) > 6) {
+          stopTimerAndSave();
+        }
+      };
+      window.addEventListener("deviceorientation", activeOrientHandler);
 
-      '  window._cleanupDetox = () => {' +
-      '    window.removeEventListener("pointerdown", stopTrigger, { capture: true });' +
-      '    document.removeEventListener("visibilitychange", visibilityHandler);' +
-      '    window.removeEventListener("deviceorientation", activeOrientHandler);' +
-      '    document.body.classList.remove("detox-dim-mode");' +
-      '  };' +
-      '}' +
+      window._cleanup = () => {
+        clearInterval(timerInterval);
+        window.removeEventListener("pointerdown", pointerHandler, { capture: true });
+        document.removeEventListener("visibilitychange", visibilityHandler);
+        window.removeEventListener("deviceorientation", activeOrientHandler);
+        document.body.classList.remove("detox-dim-mode");
+        if (stopBtn) stopBtn.hidden = true;
+      };
+    }
 
-      'function stopTimerAndSave() {' +
-      '  if (window._cleanupDetox) window._cleanupDetox();' +
-      '  if (typeof finishSession === "function") {' +
-      '    finishSession();' +
-      '  } else if (window.session) {' +
-      '    window.session.state = "finished";' +
-      '    window.session.elapsed = Date.now() - window.session.startAt;' +
-      '    if (typeof addFinishedSessionToHistory === "function") addFinishedSessionToHistory();' +
-      '  }' +
-      '  if (typeof renderTimer === "function") renderTimer();' +
-      '  const statusEl = document.getElementById("status");' +
-      '  if (statusEl) statusEl.textContent = "✅ デトックス計測が終了し、履歴に保存されました！";' +
-      '}' +
+    function stopTimerAndSave() {
+      if (session.state !== "running") return;
+      if (window._cleanup) window._cleanup();
 
-      'setTimeout(setupSmartDetoxTimer, 600);' +
-      // --- ここまで新方式ロジック ---
+      session.state = "finished";
+      session.elapsed = Date.now() - session.startAt;
+      renderTimer();
 
-      'function aggregateDailyMinutes(entries, daysCount = 7) {' +
-      '  const validEntries = (Array.isArray(entries) ? entries : []).filter(e => Number.isFinite(e?.finishedAt) && Number.isFinite(e?.elapsed) && e.elapsed >= 60000);' +
-      '  const totalsMs = new Map();' +
-      '  for (const e of validEntries) { const k = localDateKey(new Date(e.finishedAt)); totalsMs.set(k, (totalsMs.get(k) || 0) + e.elapsed); }' +
-      '  const dailySeries = [], now = new Date();' +
-      '  for (let i = daysCount - 1; i >= 0; i--) {' +
-      '    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);' +
-      '    const k = localDateKey(d);' +
-      '    dailySeries.push({ dateKey: k, label: (d.getMonth() + 1) + "/" + d.getDate() + "(" + WEEKDAYS[d.getDay()] + ")", dayOfWeek: d.getDay(), minutes: Math.floor((totalsMs.get(k) || 0) / 60000) });' +
-      '  }' +
-      '  return { validEntries, dailySeries };' +
-      '}' +
-      'function renderDailyChartHTML(dailySeries, weeklyGoals) {' +
-      '  const rawMax = Math.max(60, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));' +
-      '  const maxMinutes = Math.ceil(rawMax * 1.15);' +
-      '  const barsHtml = dailySeries.map(item => {' +
-      '    const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);' +
-      '    const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));' +
-      '    const goalPct = Math.min(95, Math.max(2, Math.round((goal / maxMinutes) * 100)));' +
-      '    const achieved = item.minutes >= goal;' +
-      '    return "<div style=\\"flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:36px;\\">" +' +
-      '      "<span style=\\"font-size:11px;font-weight:600;color:" + (achieved ? "#4ade80" : "#cbd5e1") + ";\\">" + item.minutes + "分</span>" +' +
-      '      "<div style=\\"position:relative;width:100%;max-width:32px;height:120px;background:#1e293b;border-radius:6px;display:flex;align-items:flex-end;overflow:hidden;\\">" +' +
-      '        "<div style=\\"position:absolute;left:0;right:0;bottom:" + goalPct + "%;border-top:2px dashed #f59e0b;z-index:2;pointer-events:none;\\"></div>" +' +
-      '        "<div style=\\"width:100%;height:" + heightPct + "%;background:" + (achieved ? "#16a34a" : "#3b82f6") + ";border-radius:4px 4px 0 0;\\"></div>" +' +
-      '      "</div><span style=\\"font-size:10px;color:#94a3b8;white-space:nowrap;\\">" + item.label + "</span></div>";' +
-      '  }).join("");' +
-      '  return "<div style=\\"margin:12px 0;padding:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;\\">" +' +
-      '    "<div style=\\"display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:#e2e8f0;\\"><strong>直近7日間のデトックス推移</strong><span style=\\"font-size:11px;color:#f59e0b;\\">--- 破線: 目標</span></div>" +' +
-      '    "<div style=\\"display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding-top:8px;\\">" + barsHtml + "</div></div>";' +
-      '}' +
-      'function fixOwnChartGoalLines() {' +
-      '  document.querySelectorAll("div").forEach(el => {' +
-      '    const bt = el.style && el.style.borderTop;' +
-      '    if (bt && bt.includes("dashed") && el.style.bottom) {' +
-      '      const pct = parseFloat(el.style.bottom);' +
-      '      if (!Number.isNaN(pct) && pct >= 96) {' +
-      '        el.style.bottom = "calc(100% - 3px)";' +
-      '      }' +
-      '    }' +
-      '  });' +
-      '}' +
-      'function getOrCreateModal() {' +
-      '  let modal = document.getElementById("friendDetailModal");' +
-      '  if (modal) return modal;' +
-      '  modal = document.createElement("div"); modal.id = "friendDetailModal";' +
-      '  modal.innerHTML = "<div id=\\"friendDetailContent\\"><div style=\\"display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;\\"><h3 id=\\"friendDetailTitle\\" style=\\"margin:0;font-size:18px;\\">フレンド詳細</h3><button type=\\"button\\" id=\\"closeFriendDetail\\" style=\\"background:#334155;color:#f8fafc;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;\\">閉じる</button></div><div id=\\"friendDetailBody\\" style=\\"font-size:14px;line-height:1.6;\\">読み込み中...</div></div>";' +
-      '  document.body.appendChild(modal);' +
-      '  modal.querySelector("#closeFriendDetail").addEventListener("click", () => modal.remove());' +
-      '  modal.addEventListener("click", e => { if (e.target === modal) modal.remove(); });' +
-      '  return modal;' +
-      '}' +
-      'window.openFriendDetail = async function(friendUid, friendName = "フレンド") {' +
-      '  const db = getDb(); if (!db) return;' +
-      '  const modal = getOrCreateModal();' +
-      '  document.getElementById("friendDetailTitle").textContent = friendName + " の詳細";' +
-      '  document.getElementById("friendDetailBody").innerHTML = "<p style=\\"color:#94a3b8;\\">データを読み込んでいます...</p>";' +
-      '  let weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));' +
-      '  try {' +
-      '    const goalSnap = await getDoc(doc(db, "users", friendUid, "goals", "daily"));' +
-      '    if (goalSnap.exists()) {' +
-      '      const gData = goalSnap.data();' +
-      '      if (isValidWeeklyGoals(gData.weeklyDetoxGoalMinutes)) weeklyGoals = gData.weeklyDetoxGoalMinutes;' +
-      '      else if (Number.isInteger(gData.dailyDetoxGoalMinutes)) weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, gData.dailyDetoxGoalMinutes]));' +
-      '    }' +
-      '  } catch (e) { console.warn("目標取得エラー", e); }' +
-      '  const goalsHtml = "<div style=\\"margin-bottom:16px;padding:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;\\"><div style=\\"font-weight:600;margin-bottom:8px;color:#e2e8f0;\\">曜日ごとの目標時間</div><div style=\\"display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;\\">" +' +
-      '    WEEKDAYS.map((day, idx) => "<div style=\\"background:#1e293b;padding:6px 2px;border-radius:6px;\\"><div style=\\"font-size:11px;color:#94a3b8;\\">" + day + "</div><div style=\\"font-size:12px;font-weight:600;color:#38bdf8;\\">" + weeklyGoals[idx] + "分</div></div>").join("") + "</div></div>";' +
-      '  try {' +
-      '    const profileSnap = await getDoc(doc(db, "profiles", friendUid));' +
-      '    const profileData = profileSnap.exists() ? profileSnap.data() : {};' +
-      '    if (profileData.shareHistory === false) {' +
-      '      document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
-      '      return;' +
-      '    }' +
-      '    const historySnap = await getDocs(collection(db, "users", friendUid, "history"));' +
-      '    const rawEntries = historySnap.docs.map(d => d.data()).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));' +
-      '    const { dailySeries } = aggregateDailyMinutes(rawEntries, 7);' +
-      '    const chartHtml = renderDailyChartHTML(dailySeries, weeklyGoals);' +
-      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + chartHtml;' +
-      '  } catch (error) {' +
-      '    console.error("履歴取得エラー", error);' +
-      '    document.getElementById("friendDetailBody").innerHTML = goalsHtml + "<div style=\\"padding:16px;background:#0f172a;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center;font-size:13px;line-height:1.6;\\">このユーザーはアカウント設定で履歴を公開していません。<br><span style=\\"color:#94a3b8;font-size:12px;\\">（目標時間のみ表示しています）</span></div>";' +
-      '  }' +
-      '};' +
-      'window.addEventListener("click", e => {' +
-      '  const btn = e.target.closest("button, a");' +
-      '  if (!btn) return;' +
-      '  const text = btn.textContent.trim();' +
-      '  if (text === "履歴を見る" || text === "詳細を見る") {' +
-      '    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();' +
-      '    const card = btn.closest(".friend-item, div");' +
-      '    let name = "フレンド";' +
-      '    if (card) {' +
-      '      const nameEl = card.querySelector("span, strong, div");' +
-      '      if (nameEl) name = nameEl.textContent.trim();' +
-      '    }' +
-      '    (async () => {' +
-      '      const db = getDb(); if (!db) return;' +
-      '      let targetUid = btn.dataset.friendUid;' +
-      '      if (!targetUid) {' +
-      '        const snap = await getDocs(collection(db, "profiles"));' +
-      '        snap.forEach(docSnap => {' +
-      '          if (docSnap.data().name === name) targetUid = docSnap.id;' +
-      '        });' +
-      '      }' +
-      '      if (!targetUid) {' +
-      '        const userSnap = await getDocs(collection(db, "users"));' +
-      '        userSnap.forEach(docSnap => {' +
-      '          if (docSnap.id === name || docSnap.data().name === name) targetUid = docSnap.id;' +
-      '        });' +
-      '      }' +
-      '      if (targetUid) {' +
-      '        window.openFriendDetail(targetUid, name);' +
-      '      } else {' +
-      '        alert("フレンドのUIDを取得できませんでした (" + name + ")");' +
-      '      }' +
-      '    })();' +
-      '  }' +
-      '}, true);' +
-      'setTimeout(() => {' +
-      '  fixOwnChartGoalLines();' +
-      '  updateStreakUI();' +
-      '}, 500);' +
-      sClose;
+      // 履歴に保存 (1分以上の場合のみ有効)
+      if (session.elapsed >= 60000) {
+        try {
+          const history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || "[]");
+          history.unshift({ startAt: session.startAt, finishedAt: Date.now(), elapsed: session.elapsed });
+          localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+        } catch (e) { console.warn("履歴保存エラー", e); }
+      }
 
-    html = html.replace(/<\/body\s*>/i, bootScript + moduleScripts + '</body>');
-    document.open(); document.write(html); document.close();
-  } catch (error) {
-    console.error("アプリの読み込みに失敗しました。", error);
-    document.body.innerHTML = "";
-    const paragraph = document.createElement("p");
-    paragraph.textContent = error.name === "AbortError" ? "読み込みがタイムアウトしました。通信状態を確認して、再読み込みしてください。" : `アプリを読み込めませんでした。通信状態を確認して、再読み込みしてください。 (${error.message})`;
-    const retry = document.createElement("button"); retry.type = "button"; retry.textContent = "再読み込み"; retry.addEventListener("click", () => location.reload()); document.body.append(paragraph, retry);
-  } finally { clearTimeout(timeoutId); }
-})();
-</script>
+      updateStreakDisplay();
+      statusEl.textContent = `✅ 計測終了！ (${Math.floor(session.elapsed / 60000)}分間記録しました)`;
+    }
+
+    updateStreakDisplay();
+  </script>
 </body>
 </html>
