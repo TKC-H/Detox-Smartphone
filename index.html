@@ -1,651 +1,829 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#101827">
   <title>デトックスマホ</title>
-  <meta name="description" content="スマートフォンから離れる時間を記録するアプリ" />
-  <meta name="theme-color" content="#101827" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="./icons/app-icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest">
   <style>
-    :root {
-      --bg-primary: #101827;
-      --bg-card: #1e293b;
-      --bg-input: #0f172a;
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --success: #16a34a;
-      --danger: #dc2626;
-      --border: #334155;
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101827; color: #f8fafc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: #101827; color: #f8fafc; overflow-x: hidden; }
+    
+    .app-container { width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; padding: 16px 16px 100px 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.25rem; margin: 0; color: #38bdf8; }
+    
+    .screen { display: none; flex-direction: column; gap: 16px; width: 100%; flex: 1; }
+    .screen.active { display: flex; }
+
+    .card, .settings-card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); width: 100%; }
+    button { background: #38bdf8; color: #082f49; border: 0; border-radius: 12px; padding: 12px 20px; font: inherit; font-weight: 700; cursor: pointer; transition: opacity 0.2s; width: 100%; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input, select, textarea { width: 100%; padding: 12px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; color: #f8fafc; font: inherit; }
+
+    /* Timer Screen */
+    #timerScreen { text-align: center; align-items: center; justify-content: center; }
+    #timerDisplay { font-size: 3.5rem; font-weight: 800; color: #4ade80; margin: 16px 0; font-variant-numeric: tabular-nums; }
+    #status { font-size: 0.95rem; color: #cbd5e1; line-height: 1.6; min-height: 2.5em; margin: 10px 0; }
+    .streak-badge { display: inline-flex; align-items: center; gap: 6px; margin: 6px auto 12px; padding: 6px 14px; background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #f59e0b; border-radius: 20px; color: #f59e0b; font-weight: 700; font-size: 0.9rem; box-shadow: 0 4px 12px rgba(245,158,11,0.15); }
+    .goal-remaining-card { margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 10px; border: 1px solid #334155; font-size: 0.9rem; color: #38bdf8; font-weight: 600; }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: 480px; margin: 0 auto; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); border-top: 1px solid #334155; display: flex; justify-content: space-around; padding: 10px 0; z-index: 1000; box-sizing: border-box; }
+    .nav-button { background: transparent; color: #94a3b8; border: 0; font-size: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 12px; cursor: pointer; width: auto; }
+    .nav-button.active { color: #38bdf8; }
+
+    /* Dim / Power-saving Mode during Detox Timer */
+    body.detox-dim-mode { background: #000 !important; color: #333 !important; }
+    body.detox-dim-mode *:not(#dimTimerDisplay):not(#dimTimerDisplay *):not(#dimStopButton):not(#dimStopButton *) { opacity: 0.02 !important; pointer-events: none; }
+    #dimTimerDisplay { display: none; }
+    body.detox-dim-mode #dimTimerDisplay { position: fixed; inset: 0; display: grid; place-content: center; font-size: 3.5rem; color: rgba(74, 222, 128, 0.35); background: #000; z-index: 99998; opacity: 1 !important; font-variant-numeric: tabular-nums; }
+    #dimStopButton { display: none; }
+    body.detox-dim-mode #dimStopButton { position: fixed; bottom: 35px; left: 50%; transform: translateX(-50%); z-index: 99999; opacity: 0.35 !important; pointer-events: auto !important; background: #334155; color: #94a3b8; border: 0; border-radius: 8px; padding: 6px 16px; font-size: 0.8rem; cursor: pointer; }
+    body.detox-dim-mode #dimStopButton:hover { opacity: 0.8 !important; }
+
+    /* Calendar & History Grid */
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; margin-top: 12px; }
+    .calendar-day { background: #1e293b; padding: 10px 4px; border-radius: 8px; font-size: 0.85rem; color: #cbd5e1; cursor: pointer; border: 1px solid transparent; }
+    .calendar-day:hover { border-color: #38bdf8; }
+    .calendar-day.goal-achieved { background: #166534 !important; color: #f0fdf4 !important; }
+    .calendar-day.goal-missed { background: #7f1d1d !important; color: #fef2f2 !important; }
+    .calendar-day.goal-today-pending { box-shadow: inset 0 0 0 2px #f59e0b !important; }
+    .calendar-day.selected { border-color: #38bdf8 !important; box-shadow: 0 0 8px rgba(56,189,248,0.5); }
+
+    #settingsScreen .settings-card label { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 0.9rem; color: #e2e8f0; }
+    #settingsScreen .settings-card label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; }
+    #settingsScreen .settings-card input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #38bdf8; flex-shrink: 0; }
+    #settingsScreen .settings-card button { margin-top: 14px; }
+
+    .daily-chart-box div[style*="border-top"] {
+      position: absolute !important;
+      left: 0 !important;
+      right: 0 !important;
+      box-sizing: border-box !important;
+      z-index: 5 !important;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
-      background-color: var(--bg-primary);
-      color: var(--text-primary);
-      line-height: 1.6;
-      padding-bottom: 84px;
-      min-height: 100vh;
-    }
-
-    header {
-      background-color: rgba(16, 24, 39, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 16px;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    header h1 {
-      font-size: 1.2rem;
-      font-weight: 700;
-    }
-
-    .auth-controls {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    main {
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-
-    .screen {
-      display: none;
-    }
-
-    .screen.active {
-      display: block;
-    }
-
-    .card, .settings-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 16px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    }
-
-    .streak-banner {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-      border: 1px solid #f59e0b;
-      border-radius: 12px;
-      padding: 12px 16px;
-      text-align: center;
-      font-weight: 700;
-      color: #fbbf24;
-      margin-bottom: 16px;
-    }
-
-    .timer-display {
-      font-size: 3.2rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      text-align: center;
-      margin: 16px 0;
-      letter-spacing: 0.05em;
-    }
-
-    .goal-remaining {
-      text-align: center;
-      color: var(--text-secondary);
-      font-size: 0.95rem;
-      margin-bottom: 12px;
-    }
-
-    /* Screen Wake Lock 状態バッジ用スタイル */
-    .wake-lock-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      width: 100%;
-      padding: 8px 12px;
-      margin-bottom: 14px;
-      border-radius: 9999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      background-color: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      transition: all 0.25s ease;
-    }
-
-    .wake-lock-badge.active {
-      background-color: rgba(22, 163, 74, 0.16);
-      border-color: #22c55e;
-      color: #86efac;
-    }
-
-    .wake-lock-badge.unsupported {
-      background-color: rgba(245, 158, 11, 0.14);
-      border-color: #f59e0b;
-      color: #fcd34d;
-    }
-
-    .timer-hint {
-      text-align: center;
-      color: var(--text-secondary);
-      font-size: 0.9rem;
-      margin-bottom: 20px;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      transition: background-color 0.2s, transform 0.1s;
-    }
-
-    button:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background-color: var(--accent);
-      color: #ffffff;
-      width: 100%;
-      padding: 14px;
-      font-size: 1.1rem;
-    }
-
-    .btn-primary:hover {
-      background-color: var(--accent-hover);
-    }
-
-    .btn-primary.running {
-      background-color: var(--danger);
-    }
-
-    .btn-secondary {
-      background-color: #334155;
-      color: var(--text-primary);
-      font-size: 0.85rem;
-      padding: 8px 12px;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    input[type="number"],
-    input[type="text"],
-    input[type="time"],
-    select {
-      width: 100%;
-      background-color: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text-primary);
-      padding: 10px 12px;
-      font-size: 1rem;
-      margin-top: 4px;
-      margin-bottom: 12px;
-    }
-
-    label {
-      display: block;
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-    }
-
-    .calendar-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin: 12px 0;
-    }
-
-    .calendar-weekdays,
-    .calendar-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-      text-align: center;
-    }
-
-    .calendar-weekdays span {
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      padding: 4px 0;
-    }
-
-    .calendar-day {
-      aspect-ratio: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      background-color: var(--bg-input);
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
-
-    .calendar-day.empty {
-      background: transparent;
-      cursor: default;
-    }
-
-    .tab-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background-color: rgba(16, 24, 39, 0.96);
-      backdrop-filter: blur(8px);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
-      z-index: 100;
-    }
-
-    .tab-btn {
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: 0.8rem;
-      padding: 6px 4px;
-      border-radius: 8px;
-    }
-
-    .tab-btn.active {
-      color: #60a5fa;
-      background-color: rgba(59, 130, 246, 0.15);
-    }
-
-    .status-text {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      margin-top: 8px;
-    }
+    #friendDetailModal { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; }
+    #friendDetailContent { width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 14px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>デトックスマホ</h1>
-    <div class="auth-controls">
-      <button id="googleLoginBtn" class="btn-secondary" type="button">Googleログイン</button>
-      <button id="googleLogoutBtn" class="btn-secondary hidden" type="button">ログアウト</button>
-    </div>
-  </header>
+  <div class="app-container">
+    <header>
+      <h1>デトックスマホ</h1>
+      <div id="authHeaderContainer" style="display:flex; align-items:center; gap:8px;">
+        <a href="google-onboarding.html" id="loginLink" style="font-size:0.8rem; color:#38bdf8; text-decoration:none; padding:6px 10px; border:1px solid #334155; border-radius:8px; background:#1e293b;">Googleログイン</a>
+        <button type="button" id="logoutButton" hidden style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155; color:#f8fafc; border-radius:8px;">ログアウト</button>
+      </div>
+    </header>
 
-  <main>
-    <!-- タイマー画面 -->
+    <!-- Timer Screen -->
     <section id="timerScreen" class="screen active">
-      <div class="streak-banner" id="streakBanner">🔥 0 日連続目標達成！</div>
-
+      <div id="streakBadge" class="streak-badge">🔥 <span id="streakCount">0</span> 日連続目標達成！</div>
       <div class="card">
         <h2>デトックスタイマー</h2>
-        <div id="timerDisplay" class="timer-display">00:00:00</div>
-        <div id="goalRemaining" class="goal-remaining">今日の目標まであと -- 分</div>
-
-        <!-- Screen Wake Lock ステータス表示バッジ -->
-        <div id="wakeLockStatus" class="wake-lock-badge" role="status" aria-live="polite">
-          <span>🔆 画面スリープ防止: 待機中</span>
-        </div>
-
-        <p id="timerHint" class="timer-hint">「スタート」を押して、スマホを平らなところに置いてください。</p>
-        <button id="startButton" class="btn-primary" type="button">スタート</button>
+        <div id="timerDisplay">00:00:00</div>
+        <div id="goalRemainingCard" class="goal-remaining-card">今日の目標まであと <span id="goalRemainingMinutes">--</span> 分</div>
+        <p id="status" role="status" aria-live="polite">「スタート」を押して、スマホを平らなところに置いてください。</p>
+        <button id="startButton" type="button">スタート</button>
       </div>
     </section>
 
-    <!-- 履歴画面 -->
+    <!-- History Screen -->
     <section id="historyScreen" class="screen">
+      <h2 id="historyHeading">計測履歴</h2>
+      <p class="goal-legend">1分以上の計測履歴を表示し、目標時間の集計にも反映します。就寝時間帯は計測・記録から除外されます。カレンダーの日付をタップするとその日の詳細を確認できます。</p>
       <div class="card">
-        <h2>計測履歴</h2>
-        <p class="status-text">1分以上の計測履歴を表示し、目標時間の集計にも反映します。就寝時間帯は計測・記録から除外されます。カレンダーの日付をタップするとその日の詳細を確認できます。</p>
-
-        <h3 style="margin-top: 16px;">カレンダー確認</h3>
-        <div class="calendar-header">
-          <button id="prevMonthBtn" class="btn-secondary" type="button">&lt;</button>
-          <span id="calendarMonthLabel">2026年6月</span>
-          <button id="nextMonthBtn" class="btn-secondary" type="button">&gt;</button>
+        <h3>カレンダー確認</h3>
+        <div id="calendarHeader" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:600; color:#38bdf8;">
+          <button type="button" id="prevMonthBtn" style="width:auto; padding:4px 10px; font-size:0.8rem; background:#334155; color:#f8fafc;">&lt;</button>
+          <span id="calendarMonthTitle">2026年6月</span>
+          <button type="button" id="nextMonthBtn" style="width:auto; padding:4px 10px; font-size:0.8rem; background:#334155; color:#f8fafc;">&gt;</button>
         </div>
-        <div class="calendar-weekdays">
+        <div style="display:grid; grid-template-columns: repeat(7, 1fr); text-align:center; font-size:0.75rem; color:#94a3b8; margin-bottom:4px;">
           <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
         </div>
         <div id="calendarGrid" class="calendar-grid"></div>
-
-        <div id="selectedDayDetail" style="margin-top: 16px;">
-          <h3>選択した日の記録</h3>
-          <div id="historyList" class="status-text">日付を選択すると記録が表示されます。</div>
+        <div id="selectedDayDetail" style="margin-top:14px; padding:10px; background:#0f172a; border-radius:8px; border:1px solid #334155; font-size:0.85rem;" hidden>
+          <strong id="selectedDayTitle" style="color:#38bdf8;">選択した日の記録</strong>
+          <div id="selectedDayBody" style="margin-top:6px; color:#cbd5e1;"></div>
         </div>
+      </div>
+      <div class="card" id="myDailyChartContainer">
+        <!-- グラフがここに挿入されます -->
       </div>
     </section>
 
-    <!-- 設定画面 -->
+    <!-- Settings Screen -->
     <section id="settingsScreen" class="screen">
-      <h2 id="settingsHeading" style="margin-bottom: 12px;">設定</h2>
-
-      <div class="settings-card">
+      <h2 id="settingsHeading">設定</h2>
+      <div class="settings-card goal-card">
         <h3>一日のデトックス目標</h3>
-        <p class="status-text">曜日ごとに目標時間を設定できます。Googleログインするとクラウドに同期されます。</p>
-        <div class="goal-controls" style="margin-top: 12px;">
-          <label for="dailyGoalMinutes">目標（分）
-            <input id="dailyGoalMinutes" type="number" min="1" max="1440" value="120" />
-          </label>
-          <button id="saveDailyGoal" class="btn-primary" type="button">目標を保存</button>
-          <p id="goalStatus" class="status-text"></p>
+        <p>曜日ごとに目標時間を設定できます。Googleログインするとクラウドに同期されます。</p>
+        <div class="goal-controls" style="display:grid; grid-template-columns:1fr auto; gap:10px; margin-top:12px;">
+          <label>目標（分）<input id="dailyGoalMinutes" type="number" min="1" max="1440" inputmode="numeric"></label>
+          <button id="saveDailyGoal" type="button">目標を保存</button>
         </div>
-      </div>
-
-      <div class="settings-card">
-        <h3>プライバシー設定</h3>
-        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <input id="shareHistoryInput" type="checkbox" style="width: auto; margin: 0;" />
-          <span>他人に履歴を公開しない</span>
-        </label>
+        <p id="goalStatus" role="status" aria-live="polite"></p>
       </div>
     </section>
 
-    <!-- フレンド画面 -->
+    <!-- Friends Screen -->
     <section id="friendsScreen" class="screen">
+      <h2>フレンド</h2>
       <div class="card">
-        <h2>フレンド</h2>
         <h3>フレンド検索・追加</h3>
-        <div style="display: flex; gap: 8px; margin-top: 8px;">
-          <input id="friendSearchInput" type="text" placeholder="ユーザー名またはIDを入力" style="margin: 0;" />
-          <button id="friendSearchBtn" class="btn-secondary" type="button" style="white-space: nowrap;">検索</button>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <input id="friendSearchInput" type="text" placeholder="フレンドの名前やID" style="flex:1;">
+          <button id="searchFriendButton" type="button" style="width:auto;">検索</button>
         </div>
-        <div id="friendSearchResults" style="margin-top: 12px;"></div>
+        <div id="friendSearchResult" style="margin-top:12px;"></div>
       </div>
-
-      <div class="card">
+      <div class="card" id="friendRequestsCard" hidden>
         <h3>届いているフレンド申請</h3>
-        <div id="incomingRequestsList" class="status-text">申請はありません。</div>
+        <div id="friendRequestsList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
       </div>
-
       <div class="card">
         <h3>フレンド一覧</h3>
-        <div id="friendsList" class="status-text">フレンドはまだいません。</div>
+        <div id="friendsList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
       </div>
     </section>
-  </main>
 
-  <nav class="tab-bar" aria-label="メインナビゲーション">
-    <button id="timerTab" class="tab-btn active" data-target="timerScreen" type="button">⏱️タイマー</button>
-    <button id="historyTab" class="tab-btn" data-target="historyScreen" type="button">📊履歴</button>
-    <button id="settingsTab" class="tab-btn" data-target="settingsScreen" type="button">⚙️設定</button>
-    <button id="friendsTab" class="tab-btn" data-target="friendsScreen" type="button">👥フレンド</button>
-  </nav>
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav">
+      <button class="nav-button active" data-target="timerScreen">⏱️<span>タイマー</span></button>
+      <button class="nav-button" data-target="historyScreen">📊<span>履歴</span></button>
+      <button class="nav-button" data-target="settingsScreen">⚙️<span>設定</span></button>
+      <button class="nav-button" data-target="friendsScreen">👥<span>フレンド</span></button>
+    </nav>
+  </div>
 
-  <!-- タイマー制御ロジック（Wake Lock と連携） -->
   <script type="module">
-    import { STORAGE_KEYS, MIN_HISTORY_ELAPSED_MS, WEEKDAYS, localDateKey, aggregateDailyMinutes } from "./firebase-shared.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, collection, getDocs, setDoc, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-    const timerDisplay = document.getElementById("timerDisplay");
-    const startButton = document.getElementById("startButton");
-    const timerHint = document.getElementById("timerHint");
-    const goalRemaining = document.getElementById("goalRemaining");
-    const streakBanner = document.getElementById("streakBanner");
+    const firebaseConfig = {
+      apiKey: "AIzaSyDAh9DFiePnMkALh94eVrYCWFjoKbcScWs",
+      authDomain: "detox-smartphone.firebaseapp.com",
+      projectId: "detox-smartphone",
+      storageBucket: "detox-smartphone.firebasestorage.app",
+      messagingSenderId: "816989733182",
+      appId: "1:816989733182:web:b47e944a64abb08d10ec6f",
+      measurementId: "G-N9RDMRT29H"
+    };
 
-    let timerInterval = null;
-    let startTime = null;
-    let isRunning = false;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, "detox-smartphone-date2");
+    let currentUser = null;
 
-    function formatDuration(ms) {
-      const totalSeconds = Math.floor(ms / 1000);
-      const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, "0");
-      const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
-      const seconds = String(totalSeconds % 60).padStart(2, "0");
-      return `${hours}:${minutes}:${seconds}`;
-    }
+    const loginLink = document.getElementById("loginLink");
+    const logoutBtn = document.getElementById("logoutButton");
 
-    function getTodayGoalMinutes() {
-      try {
-        const weekly = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEEKLY_GOAL) || "null");
-        const day = new Date().getDay();
-        if (weekly && Number.isInteger(Number(weekly[day]))) {
-          return Number(weekly[day]);
-        }
-      } catch (_) {}
-      const single = Number(localStorage.getItem(STORAGE_KEYS.GOAL));
-      return Number.isInteger(single) && single >= 1 ? single : 120;
-    }
-
-    function getHistoryEntries() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || "[]");
-        return Array.isArray(raw) ? raw : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function updateGoalAndStreakUI(currentElapsedMs = 0) {
-      const entries = getHistoryEntries();
-      const { totalsMs } = aggregateDailyMinutes(entries, 30);
-      const todayKey = localDateKey(new Date());
-      const todaySavedMs = totalsMs.get(todayKey) || 0;
-      const totalTodayMinutes = Math.floor((todaySavedMs + currentElapsedMs) / 60_000);
-      const goalMinutes = getTodayGoalMinutes();
-      const remaining = Math.max(0, goalMinutes - totalTodayMinutes);
-
-      if (goalRemaining) {
-        goalRemaining.textContent = remaining > 0
-          ? `今日の目標まであと ${remaining} 分（目標: ${goalMinutes}分）`
-          : `🎉 今日の目標（${goalMinutes}分）を達成しました！`;
-      }
-
-      // 連続達成日数の計算
-      let streak = 0;
-      const now = new Date();
-      let weekly = null;
-      try {
-        weekly = JSON.parse(localStorage.getItem(STORAGE_KEYS.WEEKLY_GOAL) || "null");
-      } catch (_) {}
-
-      for (let i = 0; i < 365; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const key = localDateKey(d);
-        const dayGoal = (weekly && Number.isInteger(Number(weekly[d.getDay()])))
-          ? Number(weekly[d.getDay()])
-          : goalMinutes;
-        const ms = (totalsMs.get(key) || 0) + (i === 0 ? currentElapsedMs : 0);
-        if (ms >= dayGoal * 60_000) {
-          streak++;
-        } else if (i > 0) {
-          break;
-        }
-      }
-      if (streakBanner) {
-        streakBanner.textContent = `🔥 ${streak} 日連続目標達成！`;
-      }
-    }
-
-    function isInBedtimeWindow(date = new Date()) {
-      try {
-        const cfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.BEDTIME) || "null");
-        if (!cfg || !cfg.enabled) return false;
-        const [bH, bM] = cfg.bedtime.split(":").map(Number);
-        const [wH, wM] = cfg.wakeTime.split(":").map(Number);
-        const nowMin = date.getHours() * 60 + date.getMinutes();
-        const bedMin = bH * 60 + bM;
-        const wakeMin = wH * 60 + wM;
-        if (bedMin < wakeMin) {
-          return nowMin >= bedMin && nowMin < wakeMin;
-        } else {
-          return nowMin >= bedMin || nowMin < wakeMin;
-        }
-      } catch (_) {
-        return false;
-      }
-    }
-
-    function startTimer() {
-      if (isRunning) return;
-      if (isInBedtimeWindow()) {
-        timerHint.textContent = "現在は就寝時間帯のため計測できません。";
-        return;
-      }
-      isRunning = true;
-      startTime = Date.now();
-      startButton.textContent = "ストップ";
-      startButton.classList.add("running");
-      timerHint.textContent = "計測中… 画面スリープ防止が有効になります。";
-
-      // Screen Wake Lock リクエスト
-      window.dispatchEvent(new Event("detox:timer-start"));
-      if (window.detoxWakeLock) {
-        window.detoxWakeLock.request();
-      }
-
-      timerInterval = setInterval(() => {
-        const elapsed = Date.now() - startTime;
-        timerDisplay.textContent = formatDuration(elapsed);
-        updateGoalAndStreakUI(elapsed);
-
-        if (isInBedtimeWindow()) {
-          stopTimer("就寝時刻になったため自動停止しました。");
-        }
-      }, 250);
-    }
-
-    function stopTimer(customMessage = "") {
-      if (!isRunning) return;
-      isRunning = false;
-      clearInterval(timerInterval);
-      timerInterval = null;
-
-      const finishedAt = Date.now();
-      const elapsed = startTime ? finishedAt - startTime : 0;
-      startTime = null;
-
-      // Screen Wake Lock 解放
-      window.dispatchEvent(new Event("detox:timer-stop"));
-      if (window.detoxWakeLock) {
-        window.detoxWakeLock.release();
-      }
-
-      startButton.textContent = "スタート";
-      startButton.classList.remove("running");
-      timerDisplay.textContent = "00:00:00";
-
-      if (elapsed >= MIN_HISTORY_ELAPSED_MS) {
-        const entries = getHistoryEntries();
-        entries.push({
-          startedAt: finishedAt - elapsed,
-          finishedAt,
-          elapsed
-        });
-        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(entries));
-        timerHint.textContent = customMessage || `${Math.floor(elapsed / 60_000)}分のデトックスを記録しました！`;
+    onAuthStateChanged(auth, async user => {
+      currentUser = user;
+      if (!loginLink || !logoutBtn) return;
+      if (user) {
+        loginLink.textContent = user.displayName ? `${user.displayName}` : "プロフィール";
+        loginLink.href = "google-onboarding.html";
+        logoutBtn.hidden = false;
+        await loadFriendsAndRequests(user.uid);
       } else {
-        timerHint.textContent = customMessage || "1分未満のため履歴には記録されませんでした。";
-      }
-
-      updateGoalAndStreakUI(0);
-    }
-
-    startButton?.addEventListener("click", () => {
-      if (isRunning) {
-        stopTimer();
-      } else {
-        startTimer();
+        loginLink.textContent = "Googleログイン";
+        loginLink.href = "google-onboarding.html";
+        logoutBtn.hidden = true;
+        document.getElementById("friendsList").innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>ログインするとフレンド機能を利用できます。</p>";
       }
     });
 
-    // タブ切り替え制御
-    document.querySelectorAll(".tab-btn").forEach(btn => {
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        try {
+          await signOut(auth);
+          alert("ログアウトしました。");
+        } catch (e) {
+          console.error("ログアウトエラー", e);
+        }
+      });
+    }
+
+    async function loadFriendsAndRequests(uid) {
+      const friendsListEl = document.getElementById("friendsList");
+      const reqCardEl = document.getElementById("friendRequestsCard");
+      const reqListEl = document.getElementById("friendRequestsList");
+      if (!friendsListEl) return;
+
+      const defaultAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E%3F%3C/text%3E%3C/svg%3E";
+
+      try {
+        const friendsSnap = await getDocs(collection(db, "users", uid, "friends"));
+        window._myFriendUids = new Set(friendsSnap.docs.map(d => d.id));
+
+        if (friendsSnap.empty) {
+          friendsListEl.innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>まだフレンドがいません。</p>";
+        } else {
+          let html = "";
+          for (const fDoc of friendsSnap.docs) {
+            const fUid = fDoc.id;
+            const pSnap = await getDoc(doc(db, "profiles", fUid));
+            const pData = pSnap.exists() ? pSnap.data() : {};
+            const fName = pData.name || fDoc.data().name || "フレンド";
+            const fPhoto = pData.photo || fDoc.data().photo || defaultAvatar;
+            html += `
+              <div class="friend-item" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #334155;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                  <img src="${fPhoto}" alt="${fName}" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border:1px solid #475569; flex-shrink:0;" onerror="this.src='${defaultAvatar}'">
+                  <span style="font-weight:600; font-size:0.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fName}</span>
+                </div>
+                <button type="button" data-friend-uid="${fUid}" data-friend-name="${fName}" style="width:auto; padding:6px 12px; font-size:0.8rem; flex-shrink:0;">詳細を見る</button>
+              </div>
+            `;
+          }
+          friendsListEl.innerHTML = html;
+        }
+
+        const reqSnap = await getDocs(collection(db, "users", uid, "friendRequests"));
+        let pendingReqs = [];
+        for (const r of reqSnap.docs) {
+          if (r.data().status === "pending" && r.data().fromUid !== uid) {
+            let fromPhoto = defaultAvatar;
+            try {
+              const senderProf = await getDoc(doc(db, "profiles", r.data().fromUid));
+              if (senderProf.exists() && senderProf.data().photo) fromPhoto = senderProf.data().photo;
+            } catch (_) {}
+            pendingReqs.push({ id: r.id, fromPhoto, ...r.data() });
+          }
+        }
+
+        if (pendingReqs.length > 0 && reqCardEl && reqListEl) {
+          reqCardEl.hidden = false;
+          reqListEl.innerHTML = pendingReqs.map(req => `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; background:#0f172a; border-radius:10px; border:1px solid #f59e0b;">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                <img src="${req.fromPhoto}" alt="${req.fromName || "ユーザー"}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #475569; flex-shrink:0;">
+                <span style="font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${req.fromName || "ユーザー"} からの申請</span>
+              </div>
+              <button type="button" class="accept-req-btn" data-from-uid="${req.fromUid}" data-from-name="${req.fromName || "フレンド"}" style="width:auto; padding:6px 12px; font-size:0.8rem; background:#22c55e; color:#052e16; flex-shrink:0;">承認</button>
+            </div>
+          `).join("");
+
+          reqListEl.querySelectorAll(".accept-req-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              const fromUid = btn.dataset.fromUid;
+              const fromName = btn.dataset.fromName;
+              btn.disabled = true;
+              try {
+                await runTransaction(db, async tx => {
+                  const myName = currentUser.displayName || "自分";
+                  tx.set(doc(db, "users", uid, "friends", fromUid), { name: fromName, addedAt: Date.now() });
+                  tx.set(doc(db, "users", fromUid, "friends", uid), { name: myName, addedAt: Date.now() });
+                  tx.set(doc(db, "users", uid, "friendRequests", fromUid), { status: "accepted" }, { merge: true });
+                });
+                await loadFriendsAndRequests(uid);
+              } catch (err) {
+                console.error("承認エラー", err);
+                btn.disabled = false;
+              }
+            });
+          });
+        } else if (reqCardEl) {
+          reqCardEl.hidden = true;
+        }
+      } catch (e) {
+        console.warn("フレンド読み込みエラー", e);
+      }
+    }
+
+    const searchBtn = document.getElementById("searchFriendButton");
+    const searchInput = document.getElementById("friendSearchInput");
+    const searchResult = document.getElementById("friendSearchResult");
+
+    if (searchBtn && searchInput && searchResult) {
+      const defaultAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='40' fill='%23334155'/%3E%3Ctext x='40' y='53' text-anchor='middle' font-size='36' fill='white'%3E%3F%3C/text%3E%3C/svg%3E";
+      searchBtn.addEventListener("click", async () => {
+        if (!currentUser) {
+          searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>検索・登録にはGoogleログインが必要です。</p>";
+          return;
+        }
+        const keyword = searchInput.value.trim();
+        if (!keyword) {
+          searchResult.innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>検索キーワードを入力してください。</p>";
+          return;
+        }
+        searchResult.innerHTML = "<p style='color:#94a3b8;font-size:0.85rem;'>検索中...</p>";
+        try {
+          const profilesRef = collection(db, "profiles");
+          const snap = await getDocs(profilesRef);
+          let found = [];
+          snap.forEach(docSnap => {
+            if (docSnap.id === currentUser.uid) return;
+            const data = docSnap.data();
+            if (docSnap.id.includes(keyword) || (data.name && data.name.includes(keyword))) {
+              found.push({ uid: docSnap.id, ...data });
+            }
+          });
+
+          if (found.length === 0) {
+            searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>該当するユーザーが見つかりませんでした。</p>";
+          } else {
+            const myFriends = window._myFriendUids || new Set();
+            searchResult.innerHTML = found.map(u => {
+              const isAlreadyFriend = myFriends.has(u.uid);
+              const actionBtnHtml = isAlreadyFriend
+                ? `<button type="button" class="view-detail-btn" data-friend-uid="${u.uid}" data-friend-name="${u.name || "フレンド"}" style="width:auto; padding:6px 12px; font-size:0.8rem; background:#38bdf8; color:#082f49; flex-shrink:0;">詳細を見る</button>`
+                : `<button type="button" class="view-detail-btn" data-friend-uid="${u.uid}" data-friend-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155; color:#f8fafc; flex-shrink:0;">詳細</button>
+                   <button type="button" class="register-friend-btn" data-uid="${u.uid}" data-name="${u.name || "フレンド"}" style="width:auto; padding:6px 10px; font-size:0.8rem; flex-shrink:0;">フレンド登録</button>`;
+
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; background:#0f172a; border-radius:8px; margin-top:6px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                    <img src="${u.photo || defaultAvatar}" alt="${u.name || "名無し"}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #475569; flex-shrink:0;" onerror="this.src='${defaultAvatar}'">
+                    <span style="font-weight:600; font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.name || "名無し"}</span>
+                  </div>
+                  ${actionBtnHtml}
+                </div>
+              `;
+            }).join("");
+
+            searchResult.querySelectorAll(".register-friend-btn").forEach(btn => {
+              btn.addEventListener("click", async () => {
+                const targetUid = btn.dataset.uid;
+                const targetName = btn.dataset.name;
+                btn.disabled = true;
+                btn.textContent = "登録中...";
+                try {
+                  await setDoc(doc(db, "users", currentUser.uid, "friends", targetUid), {
+                    name: targetName,
+                    addedAt: Date.now()
+                  });
+                  await setDoc(doc(db, "users", targetUid, "friendRequests", currentUser.uid), {
+                    fromUid: currentUser.uid,
+                    fromName: currentUser.displayName || "ユーザー",
+                    status: "pending",
+                    createdAt: Date.now()
+                  }, { merge: true });
+                  btn.textContent = "登録完了";
+                  btn.style.background = "#16a34a";
+                  btn.style.color = "#fff";
+                  await loadFriendsAndRequests(currentUser.uid);
+                } catch (err) {
+                  console.error("フレンド登録エラー", err);
+                  btn.disabled = false;
+                  btn.textContent = "再試行";
+                }
+              });
+            });
+          }
+        } catch (e) {
+          console.error("検索エラー", e);
+          searchResult.innerHTML = "<p style='color:#f87171;font-size:0.85rem;'>検索に失敗しました。</p>";
+        }
+      });
+    }
+
+    // タブ切り替え処理
+    document.querySelectorAll(".nav-button").forEach(btn => {
       btn.addEventListener("click", () => {
-        const targetId = btn.dataset.target;
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        if (window.session && window.session.state === "running") {
+          alert("デトックス計測中は他のタブに移動できません。タイマーを終了してください。");
+          return;
+        }
+        document.querySelectorAll(".nav-button").forEach(b => b.classList.remove("active"));
         document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
         btn.classList.add("active");
-        document.getElementById(targetId)?.classList.add("active");
+        const target = document.getElementById(btn.dataset.target);
+        if (target) target.classList.add("active");
+        if (btn.dataset.target === "historyScreen") {
+          renderCalendarAndHistory();
+        }
       });
     });
 
-    // カレンダー描画
-    let currentCalendarDate = new Date();
-    function renderCalendar() {
-      const grid = document.getElementById("calendarGrid");
-      const label = document.getElementById("calendarMonthLabel");
-      if (!grid || !label) return;
+    const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+    const STORAGE_KEY_HISTORY = "detox-phone-off-history-v1";
+    const STORAGE_KEY_GOAL = "detox-smartphone-weekly-goal-minutes-v1";
 
-      const year = currentCalendarDate.getFullYear();
-      const month = currentCalendarDate.getMonth();
-      label.textContent = `${year}年${month + 1}月`;
+    function localDateKey(date) {
+      return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+    }
 
-      const firstDay = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      grid.innerHTML = "";
+    function readWeeklyGoals() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_GOAL));
+        if (saved && typeof saved === "object") return saved;
+      } catch (_) {}
+      return Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));
+    }
 
-      for (let i = 0; i < firstDay; i++) {
-        const empty = document.createElement("div");
-        empty.className = "calendar-day empty";
-        grid.appendChild(empty);
-      }
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const cell = document.createElement("div");
-        cell.className = "calendar-day";
-        cell.textContent = String(d);
-        cell.setAttribute("aria-label", `${year}年${month + 1}月${d}日`);
-        cell.addEventListener("click", () => {
-          const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-          const entries = getHistoryEntries().filter(e => localDateKey(new Date(e.finishedAt)) === key && e.elapsed >= MIN_HISTORY_ELAPSED_MS);
-          const listEl = document.getElementById("historyList");
-          if (!listEl) return;
-          if (entries.length === 0) {
-            listEl.textContent = `${year}年${month + 1}月${d}日の有効な記録はありません。`;
-          } else {
-            const totalMin = Math.floor(entries.reduce((sum, e) => sum + e.elapsed, 0) / 60_000);
-            listEl.innerHTML = `<strong>${year}年${month + 1}月${d}日（合計 ${totalMin} 分）</strong>` +
-              entries.map(e => `<div data-elapsed-ms="${e.elapsed}">・${Math.floor(e.elapsed / 60_000)}分（${new Date(e.finishedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}終了）</div>`).join("");
+    function calculateStreak(history, weeklyGoals) {
+      if (!history || !Array.isArray(history)) return 0;
+      const dailyMinutes = {};
+      history.forEach(s => {
+        if (s.finishedAt && s.elapsed >= 60000) {
+          const k = localDateKey(new Date(s.finishedAt));
+          dailyMinutes[k] = (dailyMinutes[k] || 0) + s.elapsed;
+        }
+      });
+      let streak = 0, d = new Date(), todayChecked = false;
+      while (true) {
+        const k = localDateKey(d);
+        const goal = Number(weeklyGoals[d.getDay()] || 120);
+        const total = Math.floor((dailyMinutes[k] || 0) / 60000);
+        if (total >= goal) {
+          streak++; d.setDate(d.getDate() - 1); todayChecked = true;
+        } else {
+          if (!todayChecked && k === localDateKey(new Date())) {
+            d.setDate(d.getDate() - 1); todayChecked = true; continue;
           }
-        });
-        grid.appendChild(cell);
+          break;
+        }
       }
+      return streak;
     }
 
-    document.getElementById("prevMonthBtn")?.addEventListener("click", () => {
-      currentCalendarDate = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() - 1, 1);
-      renderCalendar();
-    });
-
-    document.getElementById("nextMonthBtn")?.addEventListener("click", () => {
-      currentCalendarDate = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() + 1, 1);
-      renderCalendar();
-    });
-
-    renderCalendar();
-    updateGoalAndStreakUI(0);
-
-    // Service Worker 登録
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+    function goalsFromHistory(history) {
+      const weeklyGoals = readWeeklyGoals();
+      const todayKey = localDateKey(new Date());
+      const todayDayOfWeek = new Date().getDay();
+      const todayGoalMins = Number(weeklyGoals[todayDayOfWeek] || 120);
+      
+      let todayTotalMs = 0;
+      history.forEach(s => {
+        if (s.finishedAt && s.elapsed >= 60000) {
+          if (localDateKey(new Date(s.finishedAt)) === todayKey) {
+            todayTotalMs += s.elapsed;
+          }
+        }
+      });
+      const todayTotalMins = Math.floor(todayTotalMs / 60000);
+      const remaining = Math.max(0, todayGoalMins - todayTotalMins);
+      
+      const el = document.getElementById("goalRemainingMinutes");
+      if (el) el.textContent = remaining;
+      return remaining;
     }
+
+    window.updateStreakUI = function() {
+      const countEl = document.getElementById("streakCount");
+      let history = [];
+      try {
+        history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || "[]");
+      } catch (_) {}
+      const goals = readWeeklyGoals();
+      if (countEl) {
+        countEl.textContent = calculateStreak(history, goals);
+      }
+      goalsFromHistory(history);
+    };
+
+    window.addEventListener("storage", updateStreakUI);
+    setTimeout(updateStreakUI, 300);
+
+    let calendarCurrentDate = new Date();
+    let selectedDateKey = localDateKey(new Date());
+
+    function renderCalendarAndHistory() {
+      const grid = document.getElementById("calendarGrid");
+      const titleEl = document.getElementById("calendarMonthTitle");
+      if (!grid || !titleEl) return;
+
+      const year = calendarCurrentDate.getFullYear();
+      const month = calendarCurrentDate.getMonth();
+      titleEl.textContent = `${year}年 ${month + 1}月`;
+
+      const firstDayIndex = new Date(year, month, 1).getDay();
+      const lastDayDate = new Date(year, month + 1, 0).getDate();
+
+      let entries = [];
+      try {
+        entries = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || "[]");
+      } catch (_) {}
+
+      const weeklyGoals = readWeeklyGoals();
+      const totalsMs = new Map();
+      const dayEntriesMap = new Map();
+
+      entries.forEach(e => {
+        if (e.finishedAt && e.elapsed >= 60000) {
+          const k = localDateKey(new Date(e.finishedAt));
+          totalsMs.set(k, (totalsMs.get(k) || 0) + e.elapsed);
+          if (!dayEntriesMap.has(k)) dayEntriesMap.set(k, []);
+          dayEntriesMap.get(k).push(e);
+        }
+      });
+
+      const todayKey = localDateKey(new Date());
+      let html = "";
+      for (let i = 0; i < firstDayIndex; i++) {
+        html += `<div class="calendar-day" style="opacity:0.2; background:transparent;"></div>`;
+      }
+
+      for (let d = 1; d <= lastDayDate; d++) {
+        const curDate = new Date(year, month, d);
+        const k = localDateKey(curDate);
+        const goalMins = Number(weeklyGoals[curDate.getDay()] || 120);
+        const totalMs = totalsMs.get(k) || 0;
+        const totalMins = Math.floor(totalMs / 60000);
+
+        let statusClass = "";
+        if (totalMins >= goalMins) {
+          statusClass = "goal-achieved";
+        } else if (k < todayKey && totalMins > 0) {
+          statusClass = "goal-missed";
+        } else if (k === todayKey) {
+          statusClass = "goal-today-pending";
+        } else if (k < todayKey) {
+          statusClass = "goal-missed";
+        }
+
+        const selectedClass = k === selectedDateKey ? "selected" : "";
+        html += `<div class="calendar-day ${statusClass} ${selectedClass}" data-date="${k}">${d}</div>`;
+      }
+      grid.innerHTML = html;
+
+      grid.querySelectorAll(".calendar-day[data-date]").forEach(cell => {
+        cell.addEventListener("click", () => {
+          selectedDateKey = cell.dataset.date;
+          renderCalendarAndHistory();
+          showDayDetail(selectedDateKey, dayEntriesMap.get(selectedDateKey) || [], weeklyGoals);
+        });
+      });
+
+      showDayDetail(selectedDateKey, dayEntriesMap.get(selectedDateKey) || [], weeklyGoals);
+      renderMyChart(entries, weeklyGoals);
+      updateStreakUI();
+    }
+
+    function showDayDetail(dateKey, dayEntries, weeklyGoals) {
+      const detailCard = document.getElementById("selectedDayDetail");
+      const titleEl = document.getElementById("selectedDayTitle");
+      const bodyEl = document.getElementById("selectedDayBody");
+      if (!detailCard || !titleEl || !bodyEl) return;
+
+      detailCard.hidden = false;
+      titleEl.textContent = `${dateKey} の記録`;
+
+      const [y, m, d] = dateKey.split("-").map(Number);
+      const dayOfWeek = new Date(y, m - 1, d).getDay();
+      const goalMins = Number(weeklyGoals[dayOfWeek] || 120);
+      const totalMs = dayEntries.reduce((acc, cur) => acc + cur.elapsed, 0);
+      const totalMins = Math.floor(totalMs / 60000);
+      const achieved = totalMins >= goalMins;
+
+      let listHtml = dayEntries.length === 0 
+        ? `<p style="color:#94a3b8; font-size:0.8rem; margin:4px 0 0;">有効な計測履歴はありません。</p>`
+        : dayEntries.map(e => {
+            const dt = new Date(e.finishedAt);
+            const mStr = String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0");
+            const mins = Math.floor(e.elapsed / 60000);
+            return `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #1e293b; font-size:0.85rem;"><span style="color:#cbd5e1;">${mStr} 終了</span><strong style="color:#4ade80;">${mins} 分</strong></div>`;
+          }).join("");
+
+      bodyEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span>合計: <strong style="color:#38bdf8;">${totalMins} 分</strong> / 目標: ${goalMins}分</span>
+          <span style="font-weight:700; color:${achieved ? "#4ade80" : "#f87171"};">${achieved ? "達成🎉" : "未達成"}</span>
+        </div>
+        ${listHtml}
+      `;
+    }
+
+    function renderMyChart(entries, weeklyGoals) {
+      const container = document.getElementById("myDailyChartContainer");
+      if (!container) return;
+
+      const totalsMs = new Map();
+      entries.forEach(e => {
+        if (e.finishedAt && e.elapsed >= 60000) {
+          const k = localDateKey(new Date(e.finishedAt));
+          totalsMs.set(k, (totalsMs.get(k) || 0) + e.elapsed);
+        }
+      });
+
+      const dailySeries = [];
+      const now = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const k = localDateKey(d);
+        dailySeries.push({
+          dateKey: k,
+          label: `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`,
+          dayOfWeek: d.getDay(),
+          minutes: Math.floor((totalsMs.get(k) || 0) / 60_000)
+        });
+      }
+
+      const rawMax = Math.max(60, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));
+      const maxMinutes = Math.max(120, Math.ceil(rawMax * 1.5));
+
+      const barsHtml = dailySeries.map(item => {
+        const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
+        const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));
+        const goalPct = Math.min(90, Math.max(5, Math.round((goal / maxMinutes) * 100)));
+        const achieved = item.minutes >= goal;
+        return `
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:36px;">
+            <span style="font-size:11px; font-weight:600; color:${achieved ? "#4ade80" : "#cbd5e1"};">${item.minutes}分</span>
+            <div style="position:relative; width:100%; max-width:32px; height:120px; background:#1e293b; border-radius:6px; display:flex; align-items:flex-end; overflow:hidden;">
+              <div style="position:absolute; left:0; right:0; bottom:${goalPct}%; border-top:2px dashed #f59e0b; z-index:5; pointer-events:none;"></div>
+              <div style="width:100%; height:${heightPct}%; background:${achieved ? "#16a34a" : "#3b82f6"}; border-radius:4px 4px 0 0;"></div>
+            </div>
+            <span style="font-size:10px; color:#94a3b8; white-space:nowrap;">${item.label}</span>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="daily-chart-box" style="background:#1e293b; border:1px solid #334155; border-radius:16px; padding:20px; box-shadow:0 4px 20px rgba(0,0,0,0.3); width:100%;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:12px; color:#e2e8f0;">
+            <strong>直近7日間のデトックス推移</strong>
+            <span style="font-size:11px; color:#f59e0b;">--- 破線: 目標</span>
+          </div>
+          <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:6px; padding-top:8px;">
+            ${barsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    const prevMonthBtn = document.getElementById("prevMonthBtn");
+    const nextMonthBtn = document.getElementById("nextMonthBtn");
+    if (prevMonthBtn && nextMonthBtn) {
+      prevMonthBtn.addEventListener("click", () => {
+        calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() - 1);
+        renderCalendarAndHistory();
+      });
+      nextMonthBtn.addEventListener("click", () => {
+        calendarCurrentDate.setMonth(calendarCurrentDate.getMonth() + 1);
+        renderCalendarAndHistory();
+      });
+    }
+
+    // 5秒水平チェック ＆ 傾き・移動検知 ＆ うっすらタイマー制御ロジック
+    let levelingInterval = null;
+    let activeOrientHandler = null;
+    let levelingSecondsLeft = 5;
+    let isLeveling = false;
+
+    const startBtn = document.getElementById("startButton");
+    const statusEl = document.getElementById("status");
+
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return String(h).padStart(2, '0') + ":" + String(m).padStart(2, '0') + ":" + String(s).padStart(2, '0');
+    }
+
+    if (startBtn) {
+      startBtn.addEventListener("click", async () => {
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          try { await DeviceOrientationEvent.requestPermission(); } catch(_) {}
+        }
+        if (isLeveling) return;
+        isLeveling = true;
+        levelingSecondsLeft = 5;
+        startBtn.disabled = true;
+        statusEl.textContent = "📱 5秒間、スマホを平らなところに置いて動かさないでください (残り 5秒)";
+
+        let baseBeta = null, baseGamma = null, stable = true;
+        const cancelDuringLeveling = () => { stable = false; };
+        window.addEventListener("pointerdown", cancelDuringLeveling, { capture: true, once: true });
+        const visCancel = () => { if (document.visibilityState !== "visible") stable = false; };
+        document.addEventListener("visibilitychange", visCancel);
+
+        const orientHandler = (e) => {
+          if (baseBeta === null) { baseBeta = e.beta; baseGamma = e.gamma; }
+          else if (Math.abs(e.beta - baseBeta) > 4 || Math.abs(e.gamma - baseGamma) > 4) { stable = false; }
+        };
+        window.addEventListener("deviceorientation", orientHandler);
+
+        levelingInterval = setInterval(() => {
+          levelingSecondsLeft--;
+          window.removeEventListener("pointerdown", cancelDuringLeveling, { capture: true });
+          document.removeEventListener("visibilitychange", visCancel);
+
+          if (!stable || levelingSecondsLeft <= 0) {
+            clearInterval(levelingInterval);
+            window.removeEventListener("deviceorientation", orientHandler);
+            isLeveling = false;
+            startBtn.disabled = false;
+            if (!stable) {
+              statusEl.textContent = "⚠️ スマホが動いたか、画面操作・移動があったためやり直しです。もう一度「スタート」を押してください。";
+            } else {
+              statusEl.textContent = "✨ 水平チェック完了！タイマーをスタートします。";
+              startActualTimer();
+            }
+          } else {
+            window.addEventListener("pointerdown", cancelDuringLeveling, { capture: true, once: true });
+            document.addEventListener("visibilitychange", visCancel);
+            statusEl.textContent = `📱 5秒間、スマホを平らなところに置いて動かさないでください (残り ${levelingSecondsLeft}秒)`;
+          }
+        }, 1000);
+      });
+    }
+
+    let dimInterval = null;
+    window.session = { state: "idle", startAt: 0, elapsed: 0 };
+
+    function startActualTimer() {
+      window.session.state = "running";
+      window.session.startAt = Date.now();
+      
+      document.body.classList.add("detox-dim-mode");
+
+      let dimDisplay = document.getElementById("dimTimerDisplay");
+      if (!dimDisplay) {
+        dimDisplay = document.createElement("div");
+        dimDisplay.id = "dimTimerDisplay";
+        document.body.appendChild(dimDisplay);
+      }
+
+      let stopBtn = document.getElementById("dimStopButton");
+      if (!stopBtn) {
+        stopBtn = document.createElement("button");
+        stopBtn.id = "dimStopButton";
+        stopBtn.type = "button";
+        stopBtn.textContent = "計測終了";
+        stopBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          stopTimerAndSave();
+        });
+        document.body.appendChild(stopBtn);
+      }
+      stopBtn.hidden = false;
+
+      dimInterval = setInterval(() => {
+        const elapsed = Date.now() - window.session.startAt;
+        dimDisplay.textContent = formatTime(elapsed);
+      }, 500);
+      dimDisplay.textContent = formatTime(0);
+
+      const pointerHandler = (e) => {
+        if (e.target.id === "dimStopButton") return;
+        stopTimerAndSave();
+      };
+      window.addEventListener("pointerdown", pointerHandler, { capture: true });
+
+      const visibilityHandler = () => {
+        if (document.visibilityState !== "visible") stopTimerAndSave();
+      };
+      document.addEventListener("visibilitychange", visibilityHandler);
+
+      let startBeta = null, startGamma = null;
+      activeOrientHandler = (e) => {
+        if (startBeta === null) { startBeta = e.beta; startGamma = e.gamma; }
+        else if (Math.abs(e.beta - startBeta) > 6 || Math.abs(e.gamma - startGamma) > 6) {
+          stopTimerAndSave();
+        }
+      };
+      window.addEventListener("deviceorientation", activeOrientHandler);
+
+      window._cleanupDetox = () => {
+        clearInterval(dimInterval);
+        window.removeEventListener("pointerdown", pointerHandler, { capture: true });
+        document.removeEventListener("visibilitychange", visibilityHandler);
+        window.removeEventListener("deviceorientation", activeOrientHandler);
+        document.body.classList.remove("detox-dim-mode");
+        if (stopBtn) stopBtn.hidden = true;
+      };
+    }
+
+    function stopTimerAndSave() {
+      if (window.session.state !== "running") return;
+      const finalElapsed = Date.now() - window.session.startAt;
+      if (window._cleanupDetox) window._cleanupDetox();
+
+      window.session.state = "finished";
+      window.session.elapsed = finalElapsed;
+
+      if (finalElapsed >= 60000) {
+        try {
+          const history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || "[]");
+          history.unshift({ startAt: window.session.startAt, finishedAt: Date.now(), elapsed: finalElapsed });
+          localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+          window.dispatchEvent(new Event("storage"));
+        } catch (e) { console.warn("履歴保存エラー", e); }
+      }
+
+      renderCalendarAndHistory();
+      const mins = Math.floor(finalElapsed / 60000);
+      const secs = Math.floor((finalElapsed % 60000) / 1000);
+      if (statusEl) statusEl.textContent = `✅ 計測終了！ 【${mins}分${secs}秒】 計測できました（履歴・グラフに反映されました）`;
+      
+      const timerDisplay = document.getElementById("timerDisplay");
+      if (timerDisplay) timerDisplay.textContent = formatTime(finalElapsed);
+    }
+
+    renderCalendarAndHistory();
   </script>
-
-  <!-- Screen Wake Lock API 制御モジュール -->
-  <script src="./wake-lock.js"></script>
-
-  <!-- 既存の各機能モジュール -->
-  <script type="module" src="./firebase-shared.js"></script>
   <script type="module" src="./daily-goal.js"></script>
   <script type="module" src="./bedtime.js"></script>
   <script type="module" src="./friends-detail.js"></script>
