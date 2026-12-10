@@ -1,93 +1,24 @@
 /**
- * Screen Wake Lock API (navigator.wakeLock) バックグラウンド制御モジュール
- * 
- * 修正点:
- * 1. スタートボタン押下直後の5秒水平カウント中に「スタートボタンがまだ画面にある」ことで
- *    誤って即座に Wake Lock を解除してしまうバグを修正（ボタン押下後6秒間は誤解除を防止し、
- *    実際にタイマーが動き出した後に「スタート」へ戻った時だけ解除）。
- * 2. iOS Safari（PWAモード等）で Wake Lock API が OS にブロックされる環境向けに、
- *    Web Audio API による完全無音（ゲイン0）の再生維持フォールバックを自動併用。
- * 3. 画面上へのステータス表示は一切行いません。
+ * Screen Wake Lock API (navigator.wakeLock) 制御モジュール
+ * - 「スタート」ボタン押下時にOSへ画面消灯防止をリクエスト
+ * - 誤判定による自動解除をなくし、タイマー動作中・暗転画面中は確実にロックを維持
+ * - 画面上へのステータス表示は一切行いません
  */
 (() => {
   let wakeLockSentinel = null;
-  let shouldKeepAwake = false;
-  let lockStartedAt = 0;
-  let timerEverStarted = false;
-
-  // Web Audio API による無音フォールバック用
-  let audioCtx = null;
-  let silentGain = null;
-  let silentOsc = null;
+  let isLockDesired = false;
 
   /**
-   * ブラウザが Screen Wake Lock API に対応しているか判定
+   * OSへ画面スリープ防止をリクエスト
    */
-  function isSupported() {
-    return typeof navigator !== "undefined" && "wakeLock" in navigator;
-  }
+  async function acquireWakeLock() {
+    isLockDesired = true;
 
-  /**
-   * Web Audio API で完全無音（音量0）の再生を開始し、iOS等のスリープを抑制
-   */
-  function startSilentAudioFallback() {
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-
-      if (!audioCtx) {
-        audioCtx = new AudioContextClass();
-      }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
-      }
-      if (!silentOsc) {
-        silentOsc = audioCtx.createOscillator();
-        silentGain = audioCtx.createGain();
-        silentGain.gain.value = 0.00001; // 完全に聞こえない極小値
-        silentOsc.frequency.value = 20;
-        silentOsc.connect(silentGain);
-        silentGain.connect(audioCtx.destination);
-        silentOsc.start();
-      }
-    } catch (_) {
-      // 音声コンテキストが制限されている場合は無視
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) {
+      return;
     }
-  }
 
-  /**
-   * 無音フォールバックを停止
-   */
-  function stopSilentAudioFallback() {
-    try {
-      if (silentOsc) {
-        silentOsc.stop();
-        silentOsc.disconnect();
-        silentOsc = null;
-      }
-      if (silentGain) {
-        silentGain.disconnect();
-        silentGain = null;
-      }
-      if (audioCtx && audioCtx.state !== "closed") {
-        audioCtx.suspend().catch(() => {});
-      }
-    } catch (_) {}
-  }
-
-  /**
-   * OS へ画面スリープ防止（screen）をリクエスト
-   */
-  async function requestWakeLock() {
-    shouldKeepAwake = true;
-    lockStartedAt = Date.now();
-    timerEverStarted = false;
-
-    // iOS PWA 等でのスリープ防止補助として無音オーディオも準備
-    startSilentAudioFallback();
-
-    if (!isSupported()) return;
-
+    // すでに有効なロックを保持している場合は何もしない
     if (wakeLockSentinel && !wakeLockSentinel.released) {
       return;
     }
@@ -103,13 +34,10 @@
   }
 
   /**
-   * 保持している画面スリープ防止を解放
+   * 画面スリープ防止を解放
    */
   async function releaseWakeLock() {
-    shouldKeepAwake = false;
-    timerEverStarted = false;
-    stopSilentAudioFallback();
-
+    isLockDesired = false;
     if (wakeLockSentinel) {
       try {
         await wakeLockSentinel.release();
@@ -120,93 +48,81 @@
     }
   }
 
-  /**
-   * 現在タイマーが動作中（暗転画面表示中、またはカウント進行中）かどうかを判定
-   */
-  function isTimerActivelyRunning() {
-    // 00:00:00 以外のタイマー表示になっているか確認
-    const bodyText = document.body ? document.body.innerText : "";
-    const timeMatch = bodyText.match(/\b(\d{2}):(\d{2}):(\d{2})\b/);
-    if (timeMatch && timeMatch[0] !== "00:00:00") {
-      return true;
-    }
+  // 1. ユーザー操作（タップ・クリック）の瞬間にロックを確保・解放
+  function onUserTap(event) {
+    const target = event.target;
+    if (!target) return;
 
-    // スタートボタンが非表示になっている（暗転ロック画面に切り替わっている）か確認
-    const buttons = Array.from(document.querySelectorAll("button"));
-    const startBtn = buttons.find(b => (b.textContent || "").trim() === "スタート");
-    if (startBtn) {
-      const style = getComputedStyle(startBtn);
-      const isHidden = startBtn.offsetParent === null || style.display === "none" || style.visibility === "hidden";
-      if (isHidden) {
-        return true;
+    const btn = target.closest("button");
+    if (btn) {
+      const text = (btn.textContent || "").trim();
+      // 「スタート」が押された瞬間にOSへリクエスト
+      if (text.includes("スタート")) {
+        acquireWakeLock();
+        return;
+      }
+      // 明示的な停止・キャンセルボタンが押されたら解放
+      if (
+        text.includes("ストップ") ||
+        text.includes("終了") ||
+        text.includes("キャンセル") ||
+        text.includes("リセット")
+      ) {
+        releaseWakeLock();
+        return;
       }
     }
-
-    return false;
   }
 
-  /**
-   * 監視ループ：タイマーが実際に開始された後、再び「スタート」待機状態に戻ったら解除する
-   */
-  setInterval(() => {
-    if (!shouldKeepAwake) return;
+  // captureフェーズ(true)で他の処理よりも先に確実に実行
+  document.addEventListener("pointerdown", onUserTap, true);
+  document.addEventListener("click", onUserTap, true);
 
-    const running = isTimerActivelyRunning();
-    if (running) {
-      timerEverStarted = true;
-      // もし何らかの理由で Wake Lock が外れていたら再取得を試みる
-      if (isSupported() && (!wakeLockSentinel || wakeLockSentinel.released)) {
-        navigator.wakeLock.request("screen").then(s => {
-          wakeLockSentinel = s;
-          s.addEventListener("release", () => { wakeLockSentinel = null; });
-        }).catch(() => {});
-      }
+  // 2. タブやアプリから戻ってきた際、まだタイマー中（ロック希望中）なら再取得
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && isLockDesired) {
+      acquireWakeLock();
+    }
+  });
+
+  // 3. 1秒ごとに「スタートボタンが画面に再表示されていて、かつタイマーが00:00:00に戻っているか」だけを確認
+  // （暗転画面中や水平5秒待機中は絶対に解除しない）
+  let hadStartedOnce = false;
+  setInterval(() => {
+    if (!isLockDesired) {
+      hadStartedOnce = false;
       return;
     }
 
-    // 一度タイマーが動き出した後に停止状態へ戻った場合、またはスタート押下から10秒経っても開始されなかった（水平失敗キャンセル）場合
-    const elapsedSinceClick = Date.now() - lockStartedAt;
-    if (timerEverStarted || elapsedSinceClick > 10000) {
+    // 暗転オーバーレイ（画面全体を覆う黒い要素）が出ている間は絶対に解除しない
+    const overlays = document.querySelectorAll("div, section");
+    for (const el of overlays) {
+      const style = getComputedStyle(el);
+      if (
+        (style.position === "fixed" || style.position === "absolute") &&
+        el.offsetWidth >= window.innerWidth * 0.9 &&
+        el.offsetHeight >= window.innerHeight * 0.9 &&
+        style.display !== "none" &&
+        style.visibility !== "hidden"
+      ) {
+        hadStartedOnce = true;
+        // 暗転中に万が一ロックが外れていたら再取得を試みる
+        if (!wakeLockSentinel || wakeLockSentinel.released) {
+          acquireWakeLock();
+        }
+        return;
+      }
+    }
+
+    // 暗転オーバーレイが消えた（＝傾けて終了した）場合のみ解放
+    if (hadStartedOnce) {
       releaseWakeLock();
     }
   }, 1000);
 
-  // 1. スタートボタンが押された「瞬間（ユーザータップの同期タイミング）」に即座に Wake Lock を確保
-  function handleUserAction(event) {
-    const btn = event.target.closest("button");
-    if (!btn) return;
-    const label = (btn.textContent || "").trim();
-    if (label.includes("スタート")) {
-      requestWakeLock();
-    } else if (
-      label.includes("ストップ") ||
-      label.includes("終了") ||
-      label.includes("キャンセル") ||
-      label.includes("リセット")
-    ) {
-      releaseWakeLock();
-    }
-  }
-
-  document.addEventListener("pointerdown", handleUserAction, true);
-  document.addEventListener("click", handleUserAction, true);
-
-  // 2. 他のアプリやタブから戻ってきた際、まだタイマー計測中であれば自動で再取得
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && shouldKeepAwake) {
-      startSilentAudioFallback();
-      if (isSupported() && (!wakeLockSentinel || wakeLockSentinel.released)) {
-        navigator.wakeLock.request("screen").then(s => {
-          wakeLockSentinel = s;
-          s.addEventListener("release", () => { wakeLockSentinel = null; });
-        }).catch(() => {});
-      }
-    }
-  });
-
-  // 外部スクリプトからも直接呼び出せるように公開
+  // 外部からも直接呼び出せるように公開
   window.DetoxWakeLock = {
-    enable: requestWakeLock,
+    enable: acquireWakeLock,
     disable: releaseWakeLock
   };
 })();
