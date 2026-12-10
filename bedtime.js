@@ -33,12 +33,21 @@ import { auth, firestore, STORAGE_KEYS } from "./firebase-shared.js";
   card.className = "settings-card";
   card.innerHTML = `
     <h3>就寝時間</h3>
-    <p>就寝時間から起床時間までを計測停止・履歴除外の時間帯にします。就寝時間を迎えると、実行中のタイマーはその時刻で停止します。</p>
-    <label><input type="checkbox" id="bedtimeEnabled"> 就寝時間を有効にする</label>
-    <label>就寝時刻 <input type="time" id="bedtimeInput"></label>
-    <label>起床時刻 <input type="time" id="wakeTimeInput"></label>
-    <button type="button" id="saveBedtime">就寝時間を保存</button>
-    <p id="bedtimeStatus"></p>
+    <p class="section-note">就寝時間から起床時間までを計測停止・履歴除外の時間帯にします。就寝時間を迎えると、実行中のタイマーはその時刻で停止します。</p>
+    <label class="checkbox-row">
+      <input id="bedtimeEnabled" type="checkbox">
+      <span>就寝時間を有効にする</span>
+    </label>
+    <div class="goal-controls" style="margin-top:10px;">
+      <label>就寝時刻
+        <input id="bedtimeInput" type="time">
+      </label>
+      <label>起床時刻
+        <input id="wakeTimeInput" type="time">
+      </label>
+      <button id="saveBedtime" type="button">就寝時間を保存</button>
+    </div>
+    <p id="bedtimeStatus" class="status-text" style="margin-top:8px;"></p>
   `;
 
   const settingsHeading = document.getElementById("settingsHeading");
