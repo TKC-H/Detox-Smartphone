@@ -1,5 +1,15 @@
-import { doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "./firebase-shared.js";
+import {
+  doc,
+  getDoc,
+  collection,
+  getDocs
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import {
+  firestore,
+  WEEKDAYS,
+  isValidWeeklyGoals,
+  aggregateDailyMinutes
+} from "./firebase-shared.js";
 
 (() => {
   function getOrCreateModal() {
@@ -15,17 +25,17 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
       background: "rgba(0, 0, 0, 0.75)",
       display: "flex",
       alignItems: "center",
-      justifyContent: "center",
+      justify-content: "center",
       padding: "16px"
     });
 
     modal.innerHTML = `
-      <div style="width:100%;max-width:460px;max-height:88vh;overflow-y:auto;background:#1e293b;color:#f8fafc;border-radius:16px;padding:18px;border:1px solid rgba(148,163,184,0.25);box-shadow:0 20px 40px rgba(0,0,0,0.45);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
-          <h3 id="friendDetailTitle" style="margin:0;font-size:17px;">フレンド詳細</h3>
-          <button id="closeFriendDetail" type="button" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#334155;color:#f8fafc;cursor:pointer;">閉じる</button>
+      <div id="friendDetailContent" style="width:100%; max-width:520px; max-height:88vh; overflow-y:auto; background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:14px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h3 id="friendDetailTitle" style="margin:0; font-size:18px;">フレンド詳細</h3>
+          <button type="button" id="closeFriendDetail" style="width:auto; background:#334155; color:#f8fafc; border:0; border-radius:8px; padding:6px 12px; cursor:pointer;">閉じる</button>
         </div>
-        <div id="friendDetailBody">読み込み中...</div>
+        <div id="friendDetailBody" style="font-size:14px; line-height:1.6;">読み込み中...</div>
       </div>
     `;
 
@@ -45,10 +55,11 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
     const titleEl = modal.querySelector("#friendDetailTitle");
     const bodyEl = modal.querySelector("#friendDetailBody");
     titleEl.textContent = `${friendName} の詳細`;
-    bodyEl.innerHTML = `<p style="opacity:0.85;">データを読み込んでいます...</p>`;
+    bodyEl.innerHTML = `<p style="color:#94a3b8;">データを読み込んでいます...</p>`;
     modal.style.display = "flex";
 
     let weeklyGoals = Object.fromEntries(WEEKDAYS.map((_, i) => [i, 120]));
+
     try {
       const goalSnap = await getDoc(doc(firestore, "users", friendUid, "goals", "daily"));
       if (goalSnap.exists()) {
@@ -64,16 +75,16 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
     }
 
     const goalsHtml = `
-      <div style="margin-bottom:14px;padding:12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2);">
-        <div style="font-size:12px;font-weight:700;margin-bottom:8px;">曜日ごとの目標時間</div>
-        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;">
+      <div style="margin-bottom:16px; padding:12px; background:#0f172a; border:1px solid #334155; border-radius:10px;">
+        <div style="font-weight:600; margin-bottom:8px; color:#e2e8f0;">曜日ごとの目標時間</div>
+        <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; text-align:center;">
           ${WEEKDAYS.map(
             (day, idx) => `
-              <div style="padding:6px 2px;border-radius:8px;background:rgba(51,65,85,0.6);">
-                <div style="font-size:11px;opacity:0.8;">${day}</div>
-                <div style="font-size:11px;font-weight:700;margin-top:2px;">${weeklyGoals[idx]}分</div>
-              </div>
-            `
+            <div style="background:#1e293b; padding:6px 2px; border-radius:6px;">
+              <div style="font-size:11px; color:#94a3b8;">${day}</div>
+              <div style="font-size:12px; font-weight:600; color:#38bdf8;">${weeklyGoals[idx]}分</div>
+            </div>
+          `
           ).join("")}
         </div>
       </div>
@@ -87,7 +98,7 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
           const pData = profileSnap.data();
           if (pData.shareHistory === false || pData.isHistoryPublic === false) isPrivate = true;
         }
-      } catch (_) {}
+      } catch(_) {}
 
       if (!isPrivate) {
         try {
@@ -96,15 +107,15 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
             const uData = userSettingSnap.data();
             if (uData.shareHistory === false || uData.isHistoryPublic === false) isPrivate = true;
           }
-        } catch (_) {}
+        } catch(_) {}
       }
 
       if (isPrivate) {
         bodyEl.innerHTML = `
           ${goalsHtml}
-          <p style="padding:12px;border-radius:10px;background:rgba(51,65,85,0.45);font-size:13px;line-height:1.6;">
-            このユーザーはアカウント設定で履歴を公開していません。<br>（目標時間のみ表示しています）
-          </p>
+          <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#cbd5e1; text-align:center; font-size:13px; line-height:1.6;">
+            このユーザーはアカウント設定で履歴を公開していません。<br><span style="color:#94a3b8; font-size:12px;">（目標時間のみ表示しています）</span>
+          </div>
         `;
         return;
       }
@@ -113,63 +124,51 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
       const rawEntries = historySnap.docs.map(d => d.data());
       rawEntries.sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
 
-      const { dailySeries } = aggregateDailyMinutes(rawEntries, 7);
-      const rawMax = Math.max(
-        60,
-        ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120)))
-      );
-      const maxMinutes = Math.max(90, Math.ceil(rawMax * 1.35));
+      const { validEntries, dailySeries } = aggregateDailyMinutes(rawEntries, 7);
+      
+      const rawMax = Math.max(120, ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120))));
+      const maxMinutes = Math.max(180, Math.ceil(rawMax * 1.6));
 
-      const friendBarsHtml = dailySeries
-        .map(item => {
-          const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
-          const heightPct = item.minutes > 0
-            ? Math.min(88, Math.max(4, Math.round((item.minutes / maxMinutes) * 100)))
-            : 0;
-          const goalPct = Math.min(82, Math.max(8, Math.round((goal / maxMinutes) * 100)));
-          const achieved = item.minutes >= goal;
-          const barColor = achieved ? "#16a34a" : "#3b82f6";
-
-          return `
-            <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;">
-              <div style="position:relative;width:100%;height:128px;background:rgba(148,163,184,0.12);border-radius:8px;display:flex;align-items:flex-end;justify-content:center;overflow:visible;">
-                <div
-                  title="目標: ${goal}分"
-                  style="position:absolute;left:2px;right:2px;bottom:${goalPct}%;border-top:2px dashed #f59e0b;z-index:3;pointer-events:none;box-shadow:0 0 2px rgba(0,0,0,0.25);"
-                ></div>
-                <div
-                  style="width:68%;height:${heightPct}%;background:${barColor};border-radius:6px 6px 2px 2px;z-index:1;"
-                ></div>
-                <span style="position:absolute;top:4px;left:0;right:0;text-align:center;font-size:10px;font-weight:700;line-height:1.1;z-index:2;pointer-events:none;">
-                  ${item.minutes}分
-                </span>
-              </div>
-              <span style="font-size:10px;opacity:0.85;white-space:nowrap;">${item.label}</span>
+      const friendBarsHtml = dailySeries.map(item => {
+        const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
+        const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));
+        const goalPct = Math.min(85, Math.max(8, Math.round((goal / maxMinutes) * 100)));
+        const achieved = item.minutes >= goal;
+        return `
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:36px;">
+            <span style="font-size:11px; font-weight:600; color:${achieved ? "#4ade80" : "#cbd5e1"};">${item.minutes}分</span>
+            <div style="position:relative; width:100%; max-width:32px; height:130px; background:#1e293b; border-radius:6px; display:flex; align-items:flex-end; padding-top:10px;">
+              <div style="position:absolute; left:0; right:0; bottom:${goalPct}%; border-top:2px dashed #f59e0b; z-index:10; pointer-events:none;"></div>
+              <div style="width:100%; height:${heightPct}%; background:${achieved ? "#16a34a" : "#3b82f6"}; border-radius:4px 4px 0 0; z-index:2;"></div>
             </div>
-          `;
-        })
-        .join("");
+            <span style="font-size:10px; color:#94a3b8; white-space:nowrap;">${item.label}</span>
+          </div>
+        `;
+      }).join("");
 
       const chartHtml = `
-        <div style="padding:12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-            <span style="font-size:12px;font-weight:700;">直近7日間のデトックス推移</span>
-            <span style="font-size:11px;color:#fbbf24;font-weight:600;">--- 破線: 目標</span>
+        <div style="margin-top:14px; background:#0f172a; padding:12px; border-radius:10px; border:1px solid #334155;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:12px; color:#e2e8f0;">
+            <strong>直近7日間のデトックス推移</strong>
+            <span style="font-size:11px; color:#f59e0b;">--- 破線: 目標</span>
           </div>
-          <div style="display:flex;align-items:flex-end;gap:6px;">
+          <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:6px; padding-top:8px;">
             ${friendBarsHtml}
           </div>
         </div>
       `;
 
-      bodyEl.innerHTML = `${goalsHtml}${chartHtml}`;
+      bodyEl.innerHTML = `
+        ${goalsHtml}
+        ${chartHtml}
+      `;
     } catch (error) {
       console.error("フレンド詳細の取得エラー:", error);
       bodyEl.innerHTML = `
         ${goalsHtml}
-        <p style="padding:12px;border-radius:10px;background:rgba(51,65,85,0.45);font-size:13px;line-height:1.6;">
-          このユーザーはアカウント設定で履歴を公開していません。<br>（目標時間のみ表示しています）
-        </p>
+        <div style="padding:16px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#cbd5e1; text-align:center; font-size:13px; line-height:1.6;">
+          このユーザーはアカウント設定で履歴を公開していません。<br><span style="color:#94a3b8; font-size:12px;">（目標時間のみ表示しています）</span>
+        </div>
       `;
     }
   };
@@ -177,34 +176,33 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
   // 確実にクリックイベントを捕捉するデリゲーション
   if (!window._friendDetailListenerAdded) {
     window._friendDetailListenerAdded = true;
-    document.addEventListener(
-      "click",
-      event => {
-        const btn = event.target.closest("button, [data-friend-uid]");
-        if (!btn) return;
-        const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
-        const text = btn.textContent ? btn.textContent.trim() : "";
-        if (friendUid || text.includes("詳細を見る") || text.includes("詳細")) {
-          let uid = friendUid;
-          let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
-          if (!uid) {
-            const card = btn.closest(".friend-item, div");
-            if (card) {
-              const uidEl = card.querySelector("[data-friend-uid]");
-              if (uidEl) uid = uidEl.dataset.friendUid || uidEl.getAttribute("data-friend-uid");
-              const nameEl = card.querySelector("span, strong");
-              if (nameEl && name === "フレンド") name = nameEl.textContent.trim();
-            }
-          }
-          if (uid) {
-            event.preventDefault();
-            event.stopPropagation();
-            window.openFriendDetail(uid, name);
+    document.addEventListener("click", event => {
+      const btn = event.target.closest("button, [data-friend-uid]");
+      if (!btn) return;
+
+      const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
+      const text = btn.textContent ? btn.textContent.trim() : "";
+
+      if (friendUid || text.includes("詳細を見る") || text.includes("詳細")) {
+        let uid = friendUid;
+        let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
+
+        if (!uid) {
+          const card = btn.closest(".friend-item, div");
+          if (card) {
+            const uidEl = card.querySelector("[data-friend-uid]");
+            if (uidEl) uid = uidEl.dataset.friendUid || uidEl.getAttribute("data-friend-uid");
+            const nameEl = card.querySelector("span, strong");
+            if (nameEl && name === "フレンド") name = nameEl.textContent.trim();
           }
         }
-      },
-      true
-    );
+
+        if (uid) {
+          event.preventDefault();
+          event.stopPropagation();
+          window.openFriendDetail(uid, name);
+        }
+      }
+    }, true);
   }
-})();
 })();
