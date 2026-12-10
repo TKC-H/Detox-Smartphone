@@ -28,7 +28,6 @@ import {
   if (privacyCheckbox) {
     const checkedDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked");
     if (checkedDescriptor?.get && checkedDescriptor?.set) {
-      // 初期DOM状態が未設定の場合は公開(true)として初期化
       if (!privacyCheckbox.dataset.initialized) {
         checkedDescriptor.set.call(privacyCheckbox, true);
         privacyCheckbox.dataset.initialized = "1";
@@ -54,6 +53,7 @@ import {
   if (goalControls) {
     const inputLabel = input.closest("label");
     if (inputLabel && inputLabel.firstChild) inputLabel.firstChild.textContent = "目標（分）";
+
     const dayLabel = document.createElement("label");
     dayLabel.append(document.createTextNode("曜日"));
     weekdaySelect = document.createElement("select");
@@ -67,6 +67,7 @@ import {
     });
     dayLabel.append(weekdaySelect);
     goalControls.prepend(dayLabel);
+
     weekdaySelect.value = String(selectedDay);
     weekdaySelect.addEventListener("change", () => {
       selectedDay = Number(weekdaySelect.value);
@@ -125,7 +126,6 @@ import {
       getDoc(publicProfileRef)
     ]);
 
-    // 公開設定が未保存のアカウントは自動的に公開(shareHistory: true)で初期化
     if (publicSnapshot.exists() && publicSnapshot.data().shareHistory === undefined) {
       await setDoc(publicProfileRef, { shareHistory: true }, { merge: true });
     }
@@ -167,6 +167,7 @@ import {
       input.focus();
       return;
     }
+
     try {
       const updatedGoals = { ...weeklyGoals, [selectedDay]: value };
       setLocalGoals(updatedGoals);
@@ -211,10 +212,8 @@ import {
       if (Array.isArray(stored)) entries = stored;
     } catch (_) {}
 
-    // 1分以上の有効な履歴のみを集計
     const { totalsMs, dailySeries } = aggregateDailyMinutes(entries, 7);
 
-    // 1分未満の履歴リスト項目を非表示化（DOM上の履歴リストがある場合）
     const historyList = document.getElementById("historyList");
     if (historyList) {
       for (const item of historyList.querySelectorAll("[data-elapsed-ms]")) {
@@ -225,7 +224,6 @@ import {
       }
     }
 
-    // 日別グラフの挿入・更新
     if (grid) {
       let chartContainer = document.getElementById("myDailyChartContainer");
       if (!chartContainer) {
@@ -235,7 +233,6 @@ import {
       }
       chartContainer.innerHTML = renderDailyChartHTML(dailySeries, weeklyGoals);
 
-      // カレンダー各日の色付け
       const today = localDateKey(new Date());
       for (const cell of grid.querySelectorAll(".calendar-day:not(.empty)")) {
         const label = cell.getAttribute("aria-label") || "";
@@ -283,4 +280,5 @@ import {
   });
 
   scheduleCalendarPaint();
+})();
 })();
