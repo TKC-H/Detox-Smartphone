@@ -1,11 +1,11 @@
-const CACHE_NAME = "detox-smartphone-app-v4";
+const CACHE_NAME = "detox-smartphone-app-v5";
 const PRECACHE_URLS = [
   "./",
   "./manifest.webmanifest",
   "./icons/app-icon.svg",
   "./icons/app-icon-maskable.svg",
   "./offline.html",
-  "./wake-lock.js"
+  "./wake-lock.js?v=5"
 ];
 
 self.addEventListener("install", event => {
