@@ -83,46 +83,58 @@ export function aggregateDailyMinutes(entries, daysCount = 7) {
 }
 
 /**
- * 日別デトックス時間の棒グラフ（SVG/HTML）を生成する
+ * 日別デトックス時間の棒グラフ（HTML）を生成する
+ * - 一律で同じ目標や高い目標を設定してもオレンジの目標ラインが上端で消えないよう上部に余白を確保
  */
 export function renderDailyChartHTML(dailySeries, weeklyGoals) {
-  const maxMinutes = Math.max(
+  const rawMax = Math.max(
     60,
     ...dailySeries.map(d => Math.max(d.minutes, Number(weeklyGoals?.[d.dayOfWeek] || 120)))
   );
+  // 目標ラインや分数ラベルが天井(100%)に重なって消えないよう、最大値に1.35倍の余裕を持たせる
+  const maxMinutes = Math.max(90, Math.ceil(rawMax * 1.35));
 
   const barsHtml = dailySeries
     .map(item => {
       const goal = Number(weeklyGoals?.[item.dayOfWeek] || 120);
-      const heightPct = Math.min(100, Math.round((item.minutes / maxMinutes) * 100));
-      const goalPct = Math.min(100, Math.round((goal / maxMinutes) * 100));
+      const heightPct = item.minutes > 0
+        ? Math.min(88, Math.max(4, Math.round((item.minutes / maxMinutes) * 100)))
+        : 0;
+      // 目標ラインは必ず 8%〜82% の範囲内に収め、上下の枠線と重なって消えるのを防ぐ
+      const goalPct = Math.min(82, Math.max(8, Math.round((goal / maxMinutes) * 100)));
       const achieved = item.minutes >= goal;
       const barColor = achieved ? "#16a34a" : "#3b82f6";
 
       return `
-        <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:36px;">
-          <span style="font-size:11px; font-weight:600; color:${achieved ? "#4ade80" : "#cbd5e1"};">
-            ${item.minutes}分
-          </span>
-          <div style="position:relative; width:100%; max-width:32px; height:120px; background:#1e293b; border-radius:6px; display:flex; align-items:flex-end; overflow:hidden;">
-            <div style="position:absolute; left:0; right:0; bottom:${goalPct}%; border-top:2px dashed #f59e0b; z-index:2; pointer-events:none;" title="目標: ${goal}分"></div>
-            <div style="width:100%; height:${heightPct}%; background:${barColor}; border-radius:4px 4px 0 0; transition:height 0.3s ease;"></div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <div style="position:relative;width:100%;height:128px;background:rgba(148,163,184,0.12);border-radius:8px;display:flex;align-items:flex-end;justify-content:center;overflow:visible;">
+            <div
+              title="目標: ${goal}分"
+              style="position:absolute;left:2px;right:2px;bottom:${goalPct}%;border-top:2px dashed #f59e0b;z-index:3;pointer-events:none;box-shadow:0 0 2px rgba(0,0,0,0.25);"
+            ></div>
+            <div
+              style="width:68%;height:${heightPct}%;background:${barColor};border-radius:6px 6px 2px 2px;transition:height 0.25s ease;z-index:1;"
+            ></div>
+            <span style="position:absolute;top:4px;left:0;right:0;text-align:center;font-size:10px;font-weight:700;line-height:1.1;z-index:2;pointer-events:none;">
+              ${item.minutes}分
+            </span>
           </div>
-          <span style="font-size:10px; color:#94a3b8; white-space:nowrap;">${item.label}</span>
+          <span style="font-size:10px;opacity:0.85;white-space:nowrap;">${item.label}</span>
         </div>
       `;
     })
     .join("");
 
   return `
-    <div class="daily-chart-box" style="margin:12px 0; padding:12px; background:#0f172a; border:1px solid #334155; border-radius:10px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:12px; color:#e2e8f0;">
-        <strong>直近7日間のデトックス推移（1分以上の記録）</strong>
-        <span style="font-size:11px; color:#f59e0b;">--- 破線: 目標時間</span>
+    <div style="margin:12px 0 16px;padding:12px;border-radius:12px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <span style="font-size:12px;font-weight:700;">直近7日間のデトックス推移（1分以上の記録）</span>
+        <span style="font-size:11px;color:#fbbf24;font-weight:600;">--- 破線: 目標時間</span>
       </div>
-      <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:6px; padding-top:8px;">
+      <div style="display:flex;align-items:flex-end;gap:6px;">
         ${barsHtml}
       </div>
     </div>
   `;
+}
 }
