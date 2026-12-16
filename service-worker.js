@@ -1,4 +1,4 @@
-const CACHE_NAME = "detox-smartphone-app-v7";
+const CACHE_NAME = "detox-smartphone-app-v10";
 const PRECACHE_URLS = [
   "./",
   "./manifest.webmanifest",
