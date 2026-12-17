@@ -180,20 +180,37 @@ import { firestore, WEEKDAYS, isValidWeeklyGoals, aggregateDailyMinutes } from "
     document.addEventListener(
       "click",
       event => {
-        const btn = event.target.closest("button, [data-friend-uid]");
+        const btn = event.target.closest("button, [data-friend-uid], [data-uid]");
         if (!btn) return;
-        const friendUid = btn.dataset.friendUid || btn.getAttribute("data-friend-uid");
         const text = btn.textContent ? btn.textContent.trim() : "";
-        if (friendUid || text.includes("詳細を見る") || text.includes("詳細")) {
-          let uid = friendUid;
-          let name = btn.dataset.friendName || btn.getAttribute("data-friend-name") || "フレンド";
+        let uid =
+          btn.dataset.friendUid ||
+          btn.dataset.uid ||
+          btn.getAttribute("data-friend-uid") ||
+          btn.getAttribute("data-uid");
+        let name =
+          btn.dataset.friendName ||
+          btn.dataset.name ||
+          btn.getAttribute("data-friend-name") ||
+          "フレンド";
+
+        if (uid || text.includes("詳細を見る") || text.includes("詳細")) {
           if (!uid) {
-            const card = btn.closest(".friend-item, div");
+            const card =
+              btn.closest("[data-friend-uid], [data-uid], .friend-item, li") ||
+              btn.parentElement?.parentElement ||
+              btn.parentElement;
             if (card) {
-              const uidEl = card.querySelector("[data-friend-uid]");
-              if (uidEl) uid = uidEl.dataset.friendUid || uidEl.getAttribute("data-friend-uid");
-              const nameEl = card.querySelector("span, strong");
-              if (nameEl && name === "フレンド") name = nameEl.textContent.trim();
+              uid =
+                card.getAttribute("data-friend-uid") ||
+                card.getAttribute("data-uid") ||
+                card.querySelector("[data-friend-uid]")?.getAttribute("data-friend-uid") ||
+                card.querySelector("[data-uid]")?.getAttribute("data-uid");
+              const nameEl = card.querySelector("span, strong, .friend-name, p");
+              if (nameEl && name === "フレンド") {
+                const candidate = nameEl.textContent.trim();
+                if (candidate && candidate !== "詳細を見る") name = candidate;
+              }
             }
           }
           if (uid) {
