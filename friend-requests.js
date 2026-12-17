@@ -44,35 +44,15 @@ import { auth, firestore } from "./firebase-shared.js";
     wrapper.id = "friendRequestSystemWrapper";
     wrapper.style.marginBottom = "16px";
     wrapper.innerHTML = `
-      <!-- 届いたフレンド申請 -->
+      <!-- 届いたフレンド申請（届いているときだけ表示） -->
       <div id="incomingRequestsCard" style="display:none;margin-bottom:14px;padding:12px;border-radius:12px;background:rgba(30,41,59,0.9);border:1px solid rgba(251,191,36,0.45);">
         <div style="font-size:13px;font-weight:700;color:#fbbf24;margin-bottom:8px;">届いたフレンド申請</div>
         <div id="incomingRequestsList" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
-
-      <!-- 申請を送るフォーム -->
-      <div style="margin-bottom:14px;padding:12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.25);">
-        <div style="font-size:13px;font-weight:700;margin-bottom:8px;">フレンド申請を送る</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input
-            id="friendRequestTargetInput"
-            type="text"
-            placeholder="相手のユーザーID（UID）を入力"
-            style="flex:1;min-width:180px;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:#0f172a;color:#f8fafc;font-size:13px;"
-          >
-          <button
-            id="sendFriendRequestBtn"
-            type="button"
-            style="padding:8px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:700;font-size:13px;cursor:pointer;"
-          >申請を送る</button>
-        </div>
-        <p id="friendRequestStatus" style="margin:6px 0 0;font-size:12px;opacity:0.85;"></p>
-      </div>
+      <p id="friendRequestStatus" style="margin:6px 0 0;font-size:12px;opacity:0.85;"></p>
     `;
 
     container.prepend(wrapper);
-
-    wrapper.querySelector("#sendFriendRequestBtn").addEventListener("click", handleSendRequest);
     return wrapper;
   }
 
@@ -82,31 +62,15 @@ import { auth, firestore } from "./firebase-shared.js";
   }
 
   /**
-   * 自分の表示名を取得
+   * フレンド申請を送信（既存の検索結果の「追加」ボタンから呼び出す）
    */
-  async function getMyDisplayName(uid) {
-    try {
-      const pSnap = await getDoc(doc(firestore, "profiles", uid));
-      if (pSnap.exists()) {
-        const d = pSnap.data();
-        if (d.displayName || d.name) return d.displayName || d.name;
-      }
-    } catch (_) {}
-    return currentUser?.displayName || "ユーザー";
-  }
-
-  /**
-   * フレンド申請を送信
-   */
-  async function handleSendRequest() {
+  async function sendFriendRequestToUid(targetUid, triggerButton = null) {
     if (!currentUser) {
       setStatus("フレンド申請を送るにはGoogleログインが必要です。");
       return;
     }
-    const input = document.getElementById("friendRequestTargetInput");
-    const targetUid = (input?.value || "").trim();
     if (!targetUid) {
-      setStatus("相手のユーザーID（UID）を入力してください。");
+      setStatus("相手のユーザーID（UID）を取得できませんでした。");
       return;
     }
     if (targetUid === currentUser.uid) {
@@ -123,6 +87,69 @@ import { auth, firestore } from "./firebase-shared.js";
         where("toUid", "==", targetUid),
         where("status", "==", "pending")
       );
+      const existingSnap = await getDocs(existingQ);
+      if (!existingSnap.empty) {
+        setStatus("すでにこの相手へフレンド申請を送信済みです。");
+        if (triggerButton) {
+          triggerButton.textContent = "申請済み";
+          triggerButton.disabled = true;
+        }
+        return;
+      }
+
+      const fromName = await getMyDisplayName(currentUser.uid);
+      await addDoc(collection(firestore, "friendRequests"), {
+        fromUid: currentUser.uid,
+        fromName,
+        toUid: targetUid,
+        status: "pending",
+        createdAt: Date.now()
+      });
+
+      if (triggerButton) {
+        triggerButton.textContent = "申請済み";
+        triggerButton.disabled = true;
+      }
+      setStatus("フレンド申請を送りました！相手の承認をお待ちください。");
+    } catch (err) {
+      console.warn("フレンド申請エラー:", err);
+      setStatus("申請の送信に失敗しました。Firestoreルールを確認してください。");
+    }
+  }
+
+  /**
+   * 既存の「フレンド検索・追加」の結果にある「追加」ボタンのクリックを横取りし、
+   * 直接追加ではなく「フレンド申請」として送信する
+   */
+  document.addEventListener(
+    "click",
+    event => {
+      const btn = event.target.closest("button");
+      if (!btn) return;
+
+      const text = (btn.textContent || "").trim();
+      if (!text.includes("追加") && !text.includes("申請")) return;
+      if (btn.id === "sendFriendRequestBtn" || btn.closest("#incomingRequestsCard")) return;
+
+      // ボタンや親要素から相手のUIDを取得
+      const targetUid =
+        btn.dataset.uid ||
+        btn.dataset.friendUid ||
+        btn.getAttribute("data-uid") ||
+        btn.getAttribute("data-friend-uid") ||
+        btn.closest("[data-uid], [data-friend-uid]")?.getAttribute("data-uid") ||
+        btn.closest("[data-uid], [data-friend-uid]")?.getAttribute("data-friend-uid");
+
+      if (!targetUid) return;
+
+      // 既存の直接追加処理を止めて、申請送信に置き換える
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      sendFriendRequestToUid(targetUid, btn);
+    },
+    true
+  );
       const existingSnap = await getDocs(existingQ);
       if (!existingSnap.empty) {
         setStatus("すでにこの相手へフレンド申請を送信済みです。");
@@ -283,4 +310,5 @@ import { auth, firestore } from "./firebase-shared.js";
   document.getElementById("friendsTab")?.addEventListener("click", () => {
     setTimeout(() => ensurePanels(), 50);
   });
+})();
 })();
