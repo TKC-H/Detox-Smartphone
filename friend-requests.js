@@ -18,6 +18,8 @@ import { auth, firestore } from "./firebase-shared.js";
   let currentUser = null;
   let unsubscribeRequests = null;
   let unsubscribeFriends = null;
+  let acceptedFriendUids = new Set();
+  let listObserver = null;
 
   /**
    * フレンド画面のコンテナを探す（既存のUIを壊さず先頭に差し込む）
@@ -285,6 +287,69 @@ import { auth, firestore } from "./firebase-shared.js";
     }
   }
 
+  /**
+   * 承認済みフレンド以外の「詳細を見る」ボタンを非表示にする
+   */
+  function updateDetailButtonsVisibility() {
+    const buttons = document.querySelectorAll("button");
+    buttons.forEach(btn => {
+      const text = (btn.textContent || "").trim();
+      if (!text.includes("詳細を見る")) return;
+
+      const card =
+        btn.closest("[data-friend-uid], [data-uid], .friend-item, li") ||
+        btn.parentElement?.parentElement ||
+        btn.parentElement;
+
+      const uid =
+        btn.dataset.friendUid ||
+        btn.dataset.uid ||
+        btn.getAttribute("data-friend-uid") ||
+        btn.getAttribute("data-uid") ||
+        card?.getAttribute("data-friend-uid") ||
+        card?.getAttribute("data-uid") ||
+        card?.querySelector("[data-friend-uid]")?.getAttribute("data-friend-uid") ||
+        card?.querySelector("[data-uid]")?.getAttribute("data-uid");
+
+      // UIDが取得できた場合、正式なフレンド（acceptedFriendUidsに含まれる）のみ表示
+      if (uid) {
+        if (acceptedFriendUids.has(uid)) {
+          btn.style.display = "";
+          btn.disabled = false;
+        } else {
+          btn.style.display = "none";
+          btn.disabled = true;
+        }
+      }
+    });
+  }
+
+  /**
+   * 正式に承認されたフレンド一覧をリアルタイム監視
+   */
+  function startListeningFriends(uid) {
+    if (unsubscribeFriends) unsubscribeFriends();
+    unsubscribeFriends = onSnapshot(
+      collection(firestore, "users", uid, "friends"),
+      snapshot => {
+        const nextSet = new Set();
+        snapshot.forEach(d => nextSet.add(d.id));
+        acceptedFriendUids = nextSet;
+        updateDetailButtonsVisibility();
+      },
+      err => {
+        console.warn("フレンド一覧の監視エラー:", err);
+      }
+    );
+
+    if (!listObserver) {
+      listObserver = new MutationObserver(() => {
+        updateDetailButtonsVisibility();
+      });
+      listObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   onAuthStateChanged(auth, user => {
     currentUser = user;
     if (unsubscribeRequests) {
@@ -295,15 +360,22 @@ import { auth, firestore } from "./firebase-shared.js";
       unsubscribeFriends();
       unsubscribeFriends = null;
     }
+    acceptedFriendUids = new Set();
     if (user) {
       ensurePanels();
       startListeningRequests(user.uid);
+      startListeningFriends(user.uid);
+    } else {
+      updateDetailButtonsVisibility();
     }
   });
 
-  // フレンドタブが開かれた時にもパネルを確実に描画
+  // フレンドタブが開かれた時にもパネルを確実に描画・更新
   document.getElementById("friendsTab")?.addEventListener("click", () => {
-    setTimeout(() => ensurePanels(), 50);
+    setTimeout(() => {
+      ensurePanels();
+      updateDetailButtonsVisibility();
+    }, 50);
   });
 })();
 })();
