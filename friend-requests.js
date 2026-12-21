@@ -311,15 +311,13 @@ import { auth, firestore } from "./firebase-shared.js";
         card?.querySelector("[data-friend-uid]")?.getAttribute("data-friend-uid") ||
         card?.querySelector("[data-uid]")?.getAttribute("data-uid");
 
-      // UIDが取得できた場合、正式なフレンド（acceptedFriendUidsに含まれる）のみ表示
-      if (uid) {
-        if (acceptedFriendUids.has(uid)) {
-          btn.style.display = "";
-          btn.disabled = false;
-        } else {
-          btn.style.display = "none";
-          btn.disabled = true;
-        }
+      // 正式なフレンド（acceptedFriendUidsに含まれる）のみ表示、それ以外・未承認・読み込み中は非表示
+      if (uid && acceptedFriendUids.has(uid)) {
+        btn.style.display = "";
+        btn.disabled = false;
+      } else {
+        btn.style.display = "none";
+        btn.disabled = true;
       }
     });
   }
