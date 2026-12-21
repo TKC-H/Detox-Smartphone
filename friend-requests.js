@@ -25,11 +25,21 @@ import { auth, firestore } from "./firebase-shared.js";
    * フレンド画面のコンテナを探す（既存のUIを壊さず先頭に差し込む）
    */
   function getFriendsContainer() {
-    return (
+    const direct =
       document.getElementById("friendsScreen") ||
       document.getElementById("friendsList")?.parentElement ||
-      document.querySelector('[data-screen="friends"]')
-    );
+      document.querySelector('[data-screen="friends"]');
+    if (direct) return direct;
+
+    // 見出しテキスト（「フレンド」「フレンド検索」「フレンド一覧」）から親セクションを探す
+    const headings = document.querySelectorAll("h1, h2, h3, h4, div");
+    for (const el of headings) {
+      const t = (el.textContent || "").trim();
+      if (t === "フレンド検索・追加" || t === "フレンド一覧") {
+        return el.closest("section, main, .card, .screen") || el.parentElement;
+      }
+    }
+    return null;
   }
 
   /**
@@ -46,10 +56,12 @@ import { auth, firestore } from "./firebase-shared.js";
     wrapper.id = "friendRequestSystemWrapper";
     wrapper.style.marginBottom = "16px";
     wrapper.innerHTML = `
-      <!-- 届いたフレンド申請（届いているときだけ表示） -->
-      <div id="incomingRequestsCard" style="display:none;margin-bottom:14px;padding:12px;border-radius:12px;background:rgba(30,41,59,0.9);border:1px solid rgba(251,191,36,0.45);">
+      <!-- 届いたフレンド申請 -->
+      <div id="incomingRequestsCard" style="display:block;margin-bottom:14px;padding:12px;border-radius:12px;background:rgba(30,41,59,0.9);border:1px solid rgba(251,191,36,0.45);">
         <div style="font-size:13px;font-weight:700;color:#fbbf24;margin-bottom:8px;">届いたフレンド申請</div>
-        <div id="incomingRequestsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div id="incomingRequestsList" style="display:flex;flex-direction:column;gap:8px;font-size:12px;opacity:0.85;">
+          届いたフレンド申請はありません。
+        </div>
       </div>
       <p id="friendRequestStatus" style="margin:6px 0 0;font-size:12px;opacity:0.85;"></p>
     `;
@@ -190,8 +202,8 @@ import { auth, firestore } from "./firebase-shared.js";
         if (!card || !list) return;
 
         if (snapshot.empty) {
-          card.style.display = "none";
-          list.innerHTML = "";
+          card.style.display = "block";
+          list.innerHTML = `<div style="font-size:12px;opacity:0.8;">届いたフレンド申請はありません。</div>`;
           return;
         }
 
