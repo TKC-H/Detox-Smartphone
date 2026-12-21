@@ -62,6 +62,23 @@ import { auth, firestore } from "./firebase-shared.js";
   }
 
   /**
+   * 自分の表示名を取得する
+   */
+  async function getMyDisplayName(uid) {
+    try {
+      const profileSnap = await getDoc(doc(firestore, "profiles", uid));
+      if (profileSnap.exists() && profileSnap.data().displayName) {
+        return profileSnap.data().displayName;
+      }
+      const userSnap = await getDoc(doc(firestore, "users", uid, "profile", "settings"));
+      if (userSnap.exists() && userSnap.data().displayName) {
+        return userSnap.data().displayName;
+      }
+    } catch (_) {}
+    return currentUser?.displayName || "ユーザー";
+  }
+
+  /**
    * フレンド申請を送信（既存の検索結果の「追加」ボタンから呼び出す）
    */
   async function sendFriendRequestToUid(targetUid, triggerButton = null) {
@@ -150,28 +167,6 @@ import { auth, firestore } from "./firebase-shared.js";
     },
     true
   );
-      const existingSnap = await getDocs(existingQ);
-      if (!existingSnap.empty) {
-        setStatus("すでにこの相手へフレンド申請を送信済みです。");
-        return;
-      }
-
-      const fromName = await getMyDisplayName(currentUser.uid);
-      await addDoc(collection(firestore, "friendRequests"), {
-        fromUid: currentUser.uid,
-        fromName,
-        toUid: targetUid,
-        status: "pending",
-        createdAt: Date.now()
-      });
-
-      if (input) input.value = "";
-      setStatus("フレンド申請を送りました！相手の承認をお待ちください。");
-    } catch (err) {
-      console.warn("フレンド申請エラー:", err);
-      setStatus("申請の送信に失敗しました。相手のIDとFirestoreルールを確認してください。");
-    }
-  }
 
   /**
    * 届いた申請をリアルタイム監視して描画
